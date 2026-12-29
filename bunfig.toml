@@ -1,0 +1,4 @@
+[test]
+root = "tests"
+preload = []
+coveragePathIgnorePatterns = ["tests/**", "scripts/**", "src/main.ts"]

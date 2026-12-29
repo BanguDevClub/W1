@@ -1,0 +1,234 @@
+import { REPO_URL } from '../game/config';
+import { icons } from './icons';
+
+export function buildShellHtml(): string {
+  return /* html */ `
+    <div id="stage" class="stage"></div>
+    <div class="ambient-vignette" aria-hidden="true"></div>
+    <div class="ambient-grain" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand" aria-label="W1 Apex Series">
+        <span class="brand-mark">W<i>1</i></span>
+        <span class="brand-rule"></span>
+        <span class="brand-copy"><b>APEX SERIES</b><small>BY BANGUDEVCLUB</small></span>
+      </div>
+      <div class="topbar-season">
+        <span class="live-dot"></span>
+        <span>SEASON 01</span>
+        <span class="topbar-sep">/</span>
+        <span>BROWSER GRAND PRIX</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="sound-toggle" type="button" aria-label="Mute sound" title="Mute sound">
+          <span class="sound-on">${icons.volumeOn}</span>
+          <span class="sound-off">${icons.volumeOff}</span>
+        </button>
+        <a class="repo-btn" href="${REPO_URL}" target="_blank" rel="noopener noreferrer" aria-label="W1 on GitHub — opens in a new tab">
+          ${icons.github}
+          <span>View source</span>
+          <span class="repo-arrow">${icons.external}</span>
+        </a>
+      </div>
+    </header>
+
+    <main id="menu" class="menu" aria-label="Race setup">
+      <section class="hero">
+        <div class="hero-top">
+          <p class="eyebrow"><span class="eyebrow-chip">OPEN SOURCE</span> THREE.JS × BUN</p>
+          <h1 class="hero-title">CHASE<br />THE <em>APEX</em><span class="title-dot">.</span></h1>
+          <p class="hero-copy">
+            A browser-built Formula 1 simulator. Pick your circuit, read the weather,
+            manage fuel, tyres and damage — then hunt the limit against five rivals.
+          </p>
+        </div>
+
+        <div class="hero-bottom">
+          <div class="hero-track-block">
+            <div class="hero-track-id">
+              <span class="hero-country" id="hero-country">BRA</span>
+              <div>
+                <b id="hero-track">Interlagos</b>
+                <small id="hero-city">São Paulo · Brazil</small>
+              </div>
+            </div>
+            <p class="hero-tagline" id="hero-tagline">Rollercoaster in the green hills</p>
+          </div>
+          <div class="hero-stats" aria-label="Circuit statistics">
+            <div><small>LENGTH</small><b id="hero-length">4.117 km</b></div>
+            <div><small>TURNS</small><b id="hero-turns">15</b></div>
+            <div><small>LAPS</small><b id="hero-laps">3</b></div>
+            <div><small>GRIP</small><b id="hero-grip">100%</b></div>
+          </div>
+          <div class="hero-controls">
+            <span><kbd>W</kbd><kbd>S</kbd> THROTTLE / BRAKE</span>
+            <span><kbd>A</kbd><kbd>D</kbd> STEER</span>
+            <span><kbd>SPACE</kbd> HANDBRAKE</span>
+          </div>
+        </div>
+      </section>
+
+      <aside class="setup-panel" aria-label="Race setup">
+        <div class="setup-head">
+          <div><span class="setup-title">RACE SETUP</span><small>W1 // ROUND 01</small></div>
+          <span class="setup-head-badge">6 CARS · 1 WINNER</span>
+        </div>
+        <div class="setup-scroll">
+          <section class="setup-section">
+            <div class="section-label"><span>01</span> CIRCUIT</div>
+            <div class="track-grid" id="track-options" role="group" aria-label="Circuit"></div>
+          </section>
+
+          <section class="setup-section">
+            <div class="section-label"><span>02</span> DIFFICULTY</div>
+            <div class="seg-grid cols-4" id="difficulty-options" role="group" aria-label="Difficulty"></div>
+            <p class="section-hint" id="difficulty-hint"></p>
+          </section>
+
+          <section class="setup-section">
+            <div class="section-label"><span>03</span> CONDITIONS</div>
+            <div class="seg-grid cols-2" id="weather-options" role="group" aria-label="Weather"></div>
+            <div class="split-grid">
+              <div>
+                <div class="mini-label">GEARBOX</div>
+                <div class="seg-grid cols-2" id="gearbox-options" role="group" aria-label="Gearbox"></div>
+              </div>
+              <div>
+                <div class="mini-label">RACE DISTANCE</div>
+                <div class="seg-grid cols-3" id="laps-options" role="group" aria-label="Race distance"></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="setup-section">
+            <div class="section-label">
+              <span>04</span> TYRES
+              <small id="tyre-note">DRY COMPOUND</small>
+            </div>
+            <div class="seg-grid cols-3" id="tyre-options" role="group" aria-label="Tyre compound"></div>
+            <div class="tyre-lock is-hidden" id="tyre-lock">
+              <span class="tyre-lock-dot"></span>
+              <div><b>FULL WET</b><small>Mandatory in rain. Maximum water clearance, less dry grip.</small></div>
+            </div>
+          </section>
+
+          <section class="setup-section">
+            <div class="section-label"><span>05</span> GRAPHICS</div>
+            <div class="seg-grid cols-4" id="graphics-options" role="group" aria-label="Graphics quality"></div>
+            <p class="section-hint" id="graphics-hint"></p>
+          </section>
+        </div>
+
+        <div class="setup-footer">
+          <button class="start-btn" id="start-race" type="button">
+            <span class="start-label">
+              <small>LIGHTS OUT IN YOUR TIME</small>
+              <b>START RACE</b>
+            </span>
+            <span class="start-arrow">${icons.arrowRight}</span>
+          </button>
+          <div class="setup-footnote">
+            <span id="setup-summary">Interlagos · Pro · Sunny · Auto · 3 laps</span>
+            <span class="enter-hint"><kbd>ENTER</kbd></span>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <section id="hud" class="hud is-hidden" aria-hidden="true"></section>
+
+    <div id="pause" class="overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+      <div class="overlay-backdrop"></div>
+      <div class="overlay-card pause-card">
+        <div class="overlay-head">
+          <div>
+            <p class="eyebrow">SESSION PAUSED</p>
+            <h2 id="pause-title">TAKE A BREATHER<span>.</span></h2>
+            <p class="overlay-sub" id="pause-sub">Interlagos · Lap 1 / 3</p>
+          </div>
+          <div class="pause-position">
+            <small>POSITION</small>
+            <b id="pause-pos">P4</b>
+          </div>
+        </div>
+        <div class="pause-body">
+          <div class="pause-mini-stats" id="pause-stats"></div>
+          <div class="pause-side">
+            <div class="pause-graphics">
+              <div class="mini-label">GRAPHICS QUALITY</div>
+              <div class="seg-grid cols-4" id="pause-graphics-options" role="group" aria-label="Graphics quality"></div>
+            </div>
+            <div class="overlay-actions">
+              <button class="btn btn-primary" id="resume-btn" type="button">
+                <span>${icons.play} Resume race</span><kbd>ESC</kbd>
+              </button>
+              <button class="btn" id="restart-btn" type="button">Restart race</button>
+              <button class="btn btn-ghost" id="quit-btn" type="button">Back to garage</button>
+              <a class="repo-btn repo-btn-compact" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">
+                ${icons.github}<span>Source on GitHub</span>${icons.external}
+              </a>
+            </div>
+          </div>
+        </div>
+        <div class="pause-keys">
+          <span><kbd>W</kbd>/<kbd>↑</kbd> Throttle</span>
+          <span><kbd>S</kbd>/<kbd>↓</kbd> Brake</span>
+          <span><kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> Steer</span>
+          <span><kbd>SPACE</kbd> Handbrake</span>
+          <span><kbd>E</kbd>/<kbd>Q</kbd> Shift up / down</span>
+          <span><kbd>C</kbd> Camera</span>
+          <span><kbd>R</kbd> Recover car</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="results" class="overlay overlay-results is-hidden" role="dialog" aria-modal="true" aria-labelledby="results-title">
+      <div class="overlay-backdrop"></div>
+      <div class="overlay-card results-card">
+        <div class="results-head">
+          <div>
+            <p class="eyebrow" id="results-eyebrow">CHEQUERED FLAG · INTERLAGOS</p>
+            <h2 id="results-title">VICTORY<span>.</span></h2>
+            <p class="overlay-sub" id="results-sub"></p>
+          </div>
+          <div class="results-badge" id="results-badge">
+            <small>FINISH</small>
+            <b id="results-pos">P1</b>
+          </div>
+        </div>
+        <div class="results-body">
+          <div class="results-table-wrap">
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th>POS</th>
+                  <th>DRIVER</th>
+                  <th>BEST LAP</th>
+                  <th>TIME</th>
+                  <th>GAP</th>
+                </tr>
+              </thead>
+              <tbody id="results-body"></tbody>
+            </table>
+          </div>
+          <aside class="results-side">
+            <div class="fastest-card" id="fastest-card"></div>
+            <div class="results-stats" id="results-stats"></div>
+            <div class="overlay-actions">
+              <button class="btn btn-primary" id="race-again-btn" type="button">
+                <span>${icons.flag} Race again</span><kbd>ENTER</kbd>
+              </button>
+              <button class="btn" id="garage-btn" type="button">Back to garage</button>
+              <a class="repo-btn repo-btn-compact" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">
+                ${icons.github}<span>Source on GitHub</span>${icons.external}
+              </a>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+    <div id="fatal" class="fatal is-hidden" role="alert"></div>
+  `;
+}
