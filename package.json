@@ -1,6 +1,6 @@
 {
   "name": "w1",
-  "version": "1.0.0",
+  "version": "2.0.1",
   "description": "W1 — a browser-built Formula 1 race simulator powered by Three.js and Bun.",
   "private": true,
   "type": "module",

@@ -9,6 +9,14 @@ export function formatLapTime(seconds: number | null | undefined): string {
   return `${minutes}:${String(whole).padStart(2, '0')}.${String(millis).padStart(3, '0')}`;
 }
 
+/** Sector times are short; show raw seconds with millisecond precision. */
+export function formatSectorTime(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds) || seconds < 0) {
+    return '--.---';
+  }
+  return (Math.round((seconds + Number.EPSILON) * 1000) / 1000).toFixed(3);
+}
+
 export function formatGap(seconds: number | null | undefined, precision = 3): string {
   if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return '—';
   const factor = 10 ** precision;

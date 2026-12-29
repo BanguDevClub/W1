@@ -85,6 +85,34 @@ describe('circuits', () => {
     });
   }
 
+  test('default grid covers a full 20-car field', () => {
+    for (const id of TRACK_ORDER) {
+      const track = getTrack(id);
+      const grid = buildGridSlots(track);
+      expect(grid).toHaveLength(20);
+      for (let i = 1; i < grid.length; i++) {
+        const previous = grid[i - 1];
+        const current = grid[i];
+        if (!previous || !current) continue;
+        expect(current.d).toBeLessThan(previous.d);
+        expect(Math.sign(current.lat)).toBe(-Math.sign(previous.lat));
+      }
+    }
+  });
+
+  test('corner classification marks a meaningful share of every circuit', () => {
+    for (const id of TRACK_ORDER) {
+      const track = getTrack(id);
+      let corners = 0;
+      for (const sample of track.samples) {
+        if (track.isCornerAt(sample.dist)) corners++;
+      }
+      expect(corners).toBeGreaterThan(0);
+      expect(corners / track.count).toBeGreaterThan(0.03);
+      expect(corners / track.count).toBeLessThan(0.7);
+    }
+  });
+
   test('Monaco includes a tunnel section and the others do not', () => {
     expect(getTrack('monaco').tunnel).not.toBeNull();
     expect(getTrack('monaco').inTunnel((getTrack('monaco').tunnel?.startS ?? 0) + 5)).toBe(true);

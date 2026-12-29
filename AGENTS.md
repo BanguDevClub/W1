@@ -33,11 +33,13 @@ All commands delegate to typed scripts in `scripts/`. Add new scripts there and 
 - `src/ui/shell.ts` — static markup for topbar, menu, HUD, pause and results overlays.
 - `src/ui/menu.ts` — setup cards/options, hero stats and hints; emits config changes.
 - `src/ui/hud.ts` — live HUD updates, timing tower, minimap, systems, toasts, lights overlay.
-- `src/game/config.ts` — source of truth for types, drivers, difficulty presets, per-car AI levels, tyres, graphics presets, defaults and config sanitization.
+- `src/ui/telemetryDashboard.ts` / `telemetryModel.ts` — all-driver telemetry dashboard, filters, charts and sorting helpers.
+- `src/game/config.ts` — source of truth for types, modes, 20 drivers, difficulty presets, per-car AI levels, tyres, graphics presets, defaults and config sanitization.
 - `src/game/tracks.ts` — circuit points, spline sampling (`sampleAt`), left-normal convention, bounds, themes, minimap projection, grid slots, integrity checks.
 - `src/game/vehicle.ts` — player vehicle physics (`stepVehicle`), grip, gearbox, fuel, tyres, damage, recovery.
 - `src/game/ai.ts` — curvature speed profile and rival driver step.
-- `src/game/race.ts` — deterministic fixed-step race session, events, countdown, lap timing, collisions, standings, results summary.
+- `src/game/race.ts` — deterministic fixed-step race session, events, countdown, lap/sector timing, per-driver corner/straight/speed telemetry for all twenty cars, collisions, standings, qualifying and race summaries.
+- `src/game/weekend.ts` — Grand Prix weekend orchestration: qualifying (3 practice laps), sprint (5 laps) and feature (10 laps) with classification-based grids.
 - `src/game/format.ts` — lap/gap/clock formatting helpers.
 - `src/game/world.ts` — `GameWorld`: renderer, EffectComposer, cameras, preview/race rendering, graphics switching, scene lifecycle.
 - `src/game/sky.ts` — atmosphere gradients, sun/stars, PMREM environment, rain shader points.
@@ -51,9 +53,13 @@ All commands delegate to typed scripts in `scripts/`. Add new scripts there and 
 
 ## Invariants and conventions
 
-- **Simulation stays pure.** `config.ts`, `tracks.ts`, `format.ts`, `vehicle.ts`, `ai.ts` and `race.ts` must not import Three.js or DOM APIs. They run under `bun test` with no browser.
+- **Simulation stays pure.** `config.ts`, `tracks.ts`, `format.ts`, `vehicle.ts`, `ai.ts`, `race.ts` and `weekend.ts` must not import DOM APIs. They run under `bun test` with no browser.
 - **Fixed simulation step.** `RaceSession` advances at 120 Hz with an accumulator and bounded catch-up. Never make physics depend on render frame time.
-- **Determinism.** `RaceSession` uses a seeded `mulberry32` RNG. Tests rely on fixed seeds; do not introduce `Math.random()` or wall-clock time into simulation modules.
+- **Determinism.** `RaceSession` and `GrandPrixWeekend` use seeded `mulberry32` RNG streams. Tests rely on fixed seeds; do not introduce `Math.random()` or wall-clock time into simulation modules.
+- **Grand Prix weekends.** Each stage is a normal `RaceSession` with a `laps` override, optional starting `gridOrder` and a session kind. Qualifying classifies all 20 cars by best lap; later grids come directly from the previous stage's classification rows.
+- **Field size.** `DRIVERS` holds the player plus 19 rivals (`FIELD_SIZE = 20`); grids, timing UI and scene markings use that full field. Do not hardcode a 6-car grid.
+- **All-driver telemetry.** `RaceSession` records speeds, sectors, corner/straight time and lap history for all 20 cars. Read live data with `getDriverMetrics()`; finished sessions expose `RaceSummary.driverMetrics`. Do not add dashboard metrics from player-only fields.
+- **Timing tower layout.** `.hud-left` reserves space above the bottom HUD; the 20-row tower scrolls inside `.tower-rows` and compacts on short viewports. Never let the tower overlap the controls or speed cluster.
 - **Difficulty presets assign AI levels.** `DIFFICULTIES` holds labels, weights and guaranteed top-car counts; per-car pace, mistakes and rubber-banding come from `AI_LEVELS`. `RaceSession` rolls each rival's level from the session RNG, so hard always fields two Legend-level cars while easier presets weight toward lower levels.
 - **Track conventions.** `s` increases in the driving direction; tangent `(tx, tz)` is a unit vector; `(nx, nz)` points to the **left** of travel. Wall lateral limit is `halfWidth + runoff`. Track/scene groups use `yawForTangent()` where local `-Z` faces forward and local `+X` is the right-hand normal (so a grandstand on `side` faces local `side × +X` toward the track).
 - **Graphics presets.** All quality scaling flows through `GRAPHICS_PRESETS` (`detail`, pixel ratio, shadows, bloom, rain count, scenery factor, anisotropy). Read the active preset; never hardcode visual density elsewhere.
@@ -70,12 +76,13 @@ All commands delegate to typed scripts in `scripts/`. Add new scripts there and 
 - Simulation/helper changes: add or update a test in `tests/` when behaviour intentionally changes. Tests must be deterministic (fixed seeds), isolated and meaningful — assert observable mechanics/outputs, not implementation trivialities.
 - Rendering/UI changes: run `bun run typecheck` and `bun run lint`, then verify the affected screen in a real browser (`bun run dev` or after `bun run build && bun run start`). Check the browser console for errors.
 - Browser QA checklist for gameplay/UI changes:
-  1. Menu: circuit/difficulty/weather/gearbox/laps/tyre/graphics options update hero stats, tyre lock and hints; menu fits 1440×900; mobile widths scroll properly.
+  1. Menu: circuit/mode/difficulty/weather/gearbox/laps/tyre/graphics options update hero stats, tyre lock and hints; Grand Prix mode swaps race distance for the Q3/sprint/feature plan; menu fits 1440×900; mobile widths scroll properly.
   2. Start race: countdown lights match 2D overlay and 3D gantry; `LIGHTS OUT` banner appears; HUD populates.
   3. Driving: throttle/brake/steer, auto/manual shifts, camera cycle, recover, wrong-way warning, pause/resume/restart/garage.
   4. Pause: graphics switching rebuilds the scene without leaks/errors; resume continues the same race.
-  5. Results: finished and retired overlays render rows, fastest lap, stats; Race Again resets to countdown; Back to Garage returns to menu preview.
+  5. Results: finished and retired overlays render 20 rows, fastest lap, telemetry stats; Grand Prix qualifying advances to Sprint and Sprint advances to Feature; final Race Again resets to countdown; Back to Garage returns to menu preview.
   6. Weather: sunny and rain render correctly on all three circuits; Monaco tunnel hides rain; no WebGL errors.
+  7. Telemetry: open the dashboard from pause and results; verify all 20 drivers, search/team/scope filters, metric switching, bar/row selection, lap-trend hover tooltip, sorting and Escape/backdrop close. Verify the timing tower does not overlap the bottom HUD at 1440×900, 1280×800 and shorter heights.
 - Before finishing, run the narrowest checks covering your edits, then `bun run validate` for a full pass.
 
 ## Performance notes

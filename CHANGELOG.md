@@ -6,17 +6,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Planned
+
+- Community feedback and balance tuning.
+
+## [2.0.1] - 2026-12-29
+
 ### Added
 
+- All-driver telemetry: every car now records average and top speed, best sectors, corner and straight driving time, distance covered and lap-by-lap history alongside the player.
+- Interactive telemetry dashboard in the pause and results overlays, with driver search, team and classification filters, selectable comparison metrics, hoverable lap-time trend chart, sortable table and selected-driver KPI panel.
+
+### Fixed
+
+- Live timing tower now reserves space above the controls and speed HUD, compacts on shorter viewports and scrolls internally instead of colliding with the HUD below when all twenty drivers are shown.
+
+## [2.0.0] - 2026-12-29
+
+### Added
+
+- Grand Prix weekend mode: three timed practice laps set the qualifying order, followed by a five-lap sprint and a ten-lap feature race, with grids carried forward stage by stage.
+- Full twenty-car field: nineteen AI rivals across eleven teams and four difficulty levels, with a 20-slot starting grid, taller live timing tower and full results classification.
+- Race and car telemetry: live average speed, three sector splits with personal bests, and corner versus straight driving times, carried into the pause overlay and final results.
 - Baby difficulty as the new easiest tier, with difficulty presets now assigning weighted per-car AI levels: hard guarantees two Legend rivals while the rest are rolled from the RNG and easier presets favor easier AI levels.
 
 ### Fixed
 
 - Interpolated fixed-step rendering between frames and removed artificial camera vibration so the race camera stays smooth on high-refresh displays, kerbs and runoff.
-
-### Planned
-
-- Community feedback and balance tuning.
 
 ## [1.0.0] - 2026-12-27
 

@@ -11,6 +11,7 @@ import {
   GRAPHICS_ORDER,
   GRAPHICS_PRESETS,
   LAP_OPTIONS,
+  MODE_ORDER,
   REPO_URL,
   resolveTyre,
   sanitizeConfig,
@@ -111,10 +112,11 @@ describe('game configuration', () => {
     expect(TYRES.wet.wetGrip).toBe(1);
   });
 
-  test('six-car grid has unique drivers and a player entry', () => {
-    expect(DRIVERS).toHaveLength(6);
-    expect(new Set(DRIVERS.map((driver) => driver.code)).size).toBe(6);
-    expect(new Set(DRIVERS.map((driver) => driver.number)).size).toBe(6);
+  test('twenty-car grid has unique drivers and a player entry', () => {
+    expect(MODE_ORDER).toEqual(['standard', 'grand-prix']);
+    expect(DRIVERS).toHaveLength(20);
+    expect(new Set(DRIVERS.map((driver) => driver.code)).size).toBe(20);
+    expect(new Set(DRIVERS.map((driver) => driver.number)).size).toBe(20);
     expect(DRIVERS.filter((driver) => driver.isPlayer)).toHaveLength(1);
     expect(DRIVERS[0]?.isPlayer).toBe(true);
   });
@@ -125,6 +127,7 @@ describe('game configuration', () => {
 
   test('sanitizeConfig keeps valid values and rejects malformed ones', () => {
     const cleaned = sanitizeConfig({
+      mode: 'grand-prix',
       trackId: 'monaco',
       difficulty: 'hard',
       weather: 'rain',
@@ -135,6 +138,7 @@ describe('game configuration', () => {
       seed: 99,
     });
     expect(cleaned).toEqual({
+      mode: 'grand-prix',
       trackId: 'monaco',
       difficulty: 'hard',
       weather: 'rain',
@@ -145,12 +149,14 @@ describe('game configuration', () => {
       seed: 99,
     });
 
+    expect(sanitizeConfig({ mode: 'sprint' }).mode).toBe('standard');
     expect(sanitizeConfig({ difficulty: 'baby' }).difficulty).toBe('baby');
     for (const level of AI_LEVEL_ORDER) {
       expect(sanitizeConfig({ difficulty: level as AiLevel }).difficulty).toBe(level);
     }
 
     const fallback = sanitizeConfig({
+      mode: 'elimination',
       trackId: 'mars',
       difficulty: 'impossible',
       weather: 'snow',

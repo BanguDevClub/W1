@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test';
-import { formatClock, formatGap, formatLapTime, formatSpeed, ordinal } from '../src/game/format';
+import {
+  formatClock,
+  formatGap,
+  formatLapTime,
+  formatSectorTime,
+  formatSpeed,
+  ordinal,
+} from '../src/game/format';
 
 describe('formatting', () => {
   test('lap times carry minutes, seconds and milliseconds', () => {
@@ -16,6 +23,10 @@ describe('formatting', () => {
     expect(formatGap(1.2345, 1)).toBe('+1.2');
     expect(formatGap(-4)).toBe('+0.000');
     expect(formatGap(null)).toBe('—');
+    expect(formatSectorTime(28.4123)).toBe('28.412');
+    expect(formatSectorTime(0)).toBe('0.000');
+    expect(formatSectorTime(null)).toBe('--.---');
+    expect(formatSectorTime(Number.NaN)).toBe('--.---');
     expect(formatClock(83.47)).toBe('1:23.4');
     expect(formatSpeed(27.7778)).toBe('100');
     expect(formatSpeed(-3)).toBe('0');

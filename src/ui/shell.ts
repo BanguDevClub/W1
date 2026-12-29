@@ -39,7 +39,7 @@ export function buildShellHtml(): string {
           <h1 class="hero-title">CHASE<br />THE <em>APEX</em><span class="title-dot">.</span></h1>
           <p class="hero-copy">
             A browser-built Formula 1 simulator. Pick your circuit, read the weather,
-            manage fuel, tyres and damage — then hunt the limit against five rivals.
+            manage fuel, tyres and damage — then hunt the limit against nineteen rivals.
           </p>
         </div>
 
@@ -71,7 +71,7 @@ export function buildShellHtml(): string {
       <aside class="setup-panel" aria-label="Race setup">
         <div class="setup-head">
           <div><span class="setup-title">RACE SETUP</span><small>W1 // ROUND 01</small></div>
-          <span class="setup-head-badge">6 CARS · 1 WINNER</span>
+          <span class="setup-head-badge">20 CARS · 1 WINNER</span>
         </div>
         <div class="setup-scroll">
           <section class="setup-section">
@@ -80,13 +80,19 @@ export function buildShellHtml(): string {
           </section>
 
           <section class="setup-section">
-            <div class="section-label"><span>02</span> DIFFICULTY</div>
+            <div class="section-label"><span>02</span> MODE</div>
+            <div class="seg-grid cols-2" id="mode-options" role="group" aria-label="Race mode"></div>
+            <p class="section-hint" id="mode-hint"></p>
+          </section>
+
+          <section class="setup-section">
+            <div class="section-label"><span>03</span> DIFFICULTY</div>
             <div class="seg-grid cols-4" id="difficulty-options" role="group" aria-label="Difficulty"></div>
             <p class="section-hint" id="difficulty-hint"></p>
           </section>
 
           <section class="setup-section">
-            <div class="section-label"><span>03</span> CONDITIONS</div>
+            <div class="section-label"><span>04</span> CONDITIONS</div>
             <div class="seg-grid cols-2" id="weather-options" role="group" aria-label="Weather"></div>
             <div class="split-grid">
               <div>
@@ -94,15 +100,25 @@ export function buildShellHtml(): string {
                 <div class="seg-grid cols-2" id="gearbox-options" role="group" aria-label="Gearbox"></div>
               </div>
               <div>
-                <div class="mini-label">RACE DISTANCE</div>
-                <div class="seg-grid cols-3" id="laps-options" role="group" aria-label="Race distance"></div>
+                <div id="laps-block">
+                  <div class="mini-label">RACE DISTANCE</div>
+                  <div class="seg-grid cols-3" id="laps-options" role="group" aria-label="Race distance"></div>
+                </div>
+                <div id="gp-plan" class="gp-plan is-hidden">
+                  <div class="mini-label">GRAND PRIX WEEKEND</div>
+                  <div class="gp-steps">
+                    <span><b>Q</b><small>3 practice laps</small></span>
+                    <span><b>S</b><small>5-lap sprint</small></span>
+                    <span><b>F</b><small>10-lap feature</small></span>
+                  </div>
+                </div>
               </div>
             </div>
           </section>
 
           <section class="setup-section">
             <div class="section-label">
-              <span>04</span> TYRES
+              <span>05</span> TYRES
               <small id="tyre-note">DRY COMPOUND</small>
             </div>
             <div class="seg-grid cols-3" id="tyre-options" role="group" aria-label="Tyre compound"></div>
@@ -113,7 +129,7 @@ export function buildShellHtml(): string {
           </section>
 
           <section class="setup-section">
-            <div class="section-label"><span>05</span> GRAPHICS</div>
+            <div class="section-label"><span>06</span> GRAPHICS</div>
             <div class="seg-grid cols-4" id="graphics-options" role="group" aria-label="Graphics quality"></div>
             <p class="section-hint" id="graphics-hint"></p>
           </section>
@@ -161,6 +177,9 @@ export function buildShellHtml(): string {
             <div class="overlay-actions">
               <button class="btn btn-primary" id="resume-btn" type="button">
                 <span>${icons.play} Resume race</span><kbd>ESC</kbd>
+              </button>
+              <button class="btn" id="pause-telemetry-btn" type="button">
+                <span>${icons.chart} Telemetry dashboard</span><span class="btn-badge">20 DRIVERS</span>
               </button>
               <button class="btn" id="restart-btn" type="button">Restart race</button>
               <button class="btn btn-ghost" id="quit-btn" type="button">Back to garage</button>
@@ -216,7 +235,10 @@ export function buildShellHtml(): string {
             <div class="results-stats" id="results-stats"></div>
             <div class="overlay-actions">
               <button class="btn btn-primary" id="race-again-btn" type="button">
-                <span>${icons.flag} Race again</span><kbd>ENTER</kbd>
+                <span id="results-primary-label">${icons.flag} Race again</span><kbd>ENTER</kbd>
+              </button>
+              <button class="btn" id="results-telemetry-btn" type="button">
+                <span>${icons.chart} Telemetry dashboard</span><span class="btn-badge">20 DRIVERS</span>
               </button>
               <button class="btn" id="garage-btn" type="button">Back to garage</button>
               <a class="repo-btn repo-btn-compact" href="${REPO_URL}" target="_blank" rel="noopener noreferrer">
@@ -227,6 +249,8 @@ export function buildShellHtml(): string {
         </div>
       </div>
     </div>
+
+    <div id="telemetry" class="overlay telemetry-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="telemetry-title" aria-hidden="true"></div>
 
     <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
     <div id="fatal" class="fatal is-hidden" role="alert"></div>

@@ -14,7 +14,7 @@ import {
   PointLight,
   type Texture,
 } from 'three';
-import type { GraphicsPreset } from './config';
+import { FIELD_SIZE, type GraphicsPreset } from './config';
 import {
   asphaltTexture,
   barrierTexture,
@@ -430,7 +430,7 @@ export function buildTrackScene(
       polygonOffsetUnits: -4,
     });
     const slotGeo = new PlaneGeometry(2.15, 1.05);
-    const slots = buildGridSlots(track, 6);
+    const slots = buildGridSlots(track, FIELD_SIZE);
     for (const gridSlot of slots) {
       const frame = track.sampleAt(gridSlot.d);
       const slot = new Group();

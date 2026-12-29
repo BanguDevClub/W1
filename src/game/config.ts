@@ -1,7 +1,8 @@
 export const REPO_URL = 'https://github.com/BanguDevClub/W1';
-export const GAME_VERSION = '1.0.0';
+export const GAME_VERSION = '2.0.1';
 
 export type TrackId = 'interlagos' | 'las-vegas' | 'monaco';
+export type RaceMode = 'standard' | 'grand-prix';
 export type Difficulty = 'baby' | 'easy' | 'medium' | 'hard';
 export type AiLevel = 'baby' | 'easy' | 'medium' | 'hard';
 export type Weather = 'sunny' | 'rain';
@@ -11,6 +12,7 @@ export type GraphicsQuality = 'low' | 'medium' | 'high' | 'ultra';
 export type LapOption = 3 | 5 | 8;
 
 export interface RaceConfig {
+  mode: RaceMode;
   trackId: TrackId;
   difficulty: Difficulty;
   weather: Weather;
@@ -279,6 +281,7 @@ export const TYRES: Record<TyreCompound, TyreSpec> = {
   },
 };
 
+export const MODE_ORDER: readonly RaceMode[] = ['standard', 'grand-prix'];
 export const DIFFICULTY_ORDER: readonly Difficulty[] = ['baby', 'easy', 'medium', 'hard'];
 export const AI_LEVEL_ORDER: readonly AiLevel[] = ['baby', 'easy', 'medium', 'hard'];
 export const WEATHER_ORDER: readonly Weather[] = ['sunny', 'rain'];
@@ -380,12 +383,154 @@ export const DRIVERS: readonly DriverSpec[] = [
     secondary: '#f5d400',
     accent: '#ffffff',
   },
+  {
+    id: 'novak',
+    name: 'Petr Novak',
+    code: 'NOV',
+    team: 'Vanta GP',
+    number: 11,
+    primary: '#ff9a3d',
+    secondary: '#14171f',
+    accent: '#1ec8ff',
+  },
+  {
+    id: 'laurent',
+    name: 'Élodie Laurent',
+    code: 'LAU',
+    team: 'Solace Corse',
+    number: 27,
+    primary: '#4d78ff',
+    secondary: '#f5f7ff',
+    accent: '#ff2e88',
+  },
+  {
+    id: 'sato',
+    name: 'Ren Sato',
+    code: 'SAT',
+    team: 'Kestrel F1',
+    number: 38,
+    primary: '#22d3c4',
+    secondary: '#0b1a1c',
+    accent: '#f3f6f4',
+  },
+  {
+    id: 'moreau',
+    name: 'Théo Moreau',
+    code: 'MOR',
+    team: 'Azzurro Corse',
+    number: 10,
+    primary: '#ffe066',
+    secondary: '#12141b',
+    accent: '#2e67ff',
+  },
+  {
+    id: 'coste',
+    name: 'Beatriz Coste',
+    code: 'COS',
+    team: 'Verde Dynamics',
+    number: 14,
+    primary: '#27b36b',
+    secondary: '#f5d400',
+    accent: '#ffffff',
+  },
+  {
+    id: 'lindqvist',
+    name: 'Astrid Lindqvist',
+    code: 'LIN',
+    team: 'Nordic Apex',
+    number: 5,
+    primary: '#00a8e8',
+    secondary: '#f0f4f8',
+    accent: '#ffcc00',
+  },
+  {
+    id: 'okafor',
+    name: 'Chidi Okafor',
+    code: 'OKA',
+    team: 'Nordic Apex',
+    number: 24,
+    primary: '#4fc3ff',
+    secondary: '#f0f4f8',
+    accent: '#ffcc00',
+  },
+  {
+    id: 'kowalski',
+    name: 'Marek Kowalski',
+    code: 'KOW',
+    team: 'Meridian Racing',
+    number: 9,
+    primary: '#7a5cff',
+    secondary: '#eef0ff',
+    accent: '#ffb800',
+  },
+  {
+    id: 'fernandez',
+    name: 'Diego Fernández',
+    code: 'FER',
+    team: 'Meridian Racing',
+    number: 18,
+    primary: '#9b7dff',
+    secondary: '#eef0ff',
+    accent: '#ffb800',
+  },
+  {
+    id: 'almeida',
+    name: 'Tiago Almeida',
+    code: 'ALM',
+    team: 'Lusitania Motorsport',
+    number: 21,
+    primary: '#e91e63',
+    secondary: '#fff0f5',
+    accent: '#ffd54f',
+  },
+  {
+    id: 'rousseau',
+    name: 'Camille Rousseau',
+    code: 'ROU',
+    team: 'Lusitania Motorsport',
+    number: 28,
+    primary: '#ff5c8a',
+    secondary: '#fff0f5',
+    accent: '#ffd54f',
+  },
+  {
+    id: 'bergstrom',
+    name: 'Nils Bergström',
+    code: 'BER',
+    team: 'Aurora Grand Prix',
+    number: 6,
+    primary: '#00b894',
+    secondary: '#062a24',
+    accent: '#fdcb6e',
+  },
+  {
+    id: 'chen',
+    name: 'Wei Chen',
+    code: 'CHE',
+    team: 'Aurora Grand Prix',
+    number: 77,
+    primary: '#2ecc71',
+    secondary: '#062a24',
+    accent: '#fdcb6e',
+  },
+  {
+    id: 'bauer',
+    name: 'Felix Bauer',
+    code: 'BAU',
+    team: 'Titan Motorsport',
+    number: 33,
+    primary: '#ff5252',
+    secondary: '#1a1a1a',
+    accent: '#ffd740',
+  },
 ];
 
 export const PLAYER_DRIVER = DRIVERS[0] as DriverSpec;
 export const AI_DRIVERS = DRIVERS.slice(1);
+export const FIELD_SIZE = DRIVERS.length;
 
 export const DEFAULT_CONFIG: RaceConfig = {
+  mode: 'standard',
   trackId: 'interlagos',
   difficulty: 'medium',
   weather: 'sunny',
@@ -401,6 +546,7 @@ export function sanitizeConfig(value: unknown): RaceConfig {
   const raw = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
   const config: RaceConfig = { ...DEFAULT_CONFIG };
 
+  if (raw.mode === 'standard' || raw.mode === 'grand-prix') config.mode = raw.mode;
   if (typeof raw.trackId === 'string' && TRACK_IDS.includes(raw.trackId)) {
     config.trackId = raw.trackId as TrackId;
   }

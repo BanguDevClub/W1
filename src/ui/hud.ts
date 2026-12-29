@@ -1,5 +1,5 @@
 import { type DriverSpec, PLAYER_DRIVER, type RaceConfig, TYRES } from '../game/config';
-import { formatLapTime } from '../game/format';
+import { formatClock, formatLapTime, formatSectorTime } from '../game/format';
 import type { RaceEvent, RaceSession, StandingRow } from '../game/race';
 import type { TrackRuntime } from '../game/tracks';
 import { icons } from './icons';
@@ -16,6 +16,7 @@ interface ToastOptions {
 }
 
 const SHIFT_LIGHT_COUNT = 15;
+const SECTOR_IDS = ['hud-sector-1', 'hud-sector-2', 'hud-sector-3'] as const;
 
 function setText(element: Element | null, text: string): void {
   if (element && element.textContent !== text) element.textContent = text;
@@ -64,7 +65,7 @@ export class HudView {
         <div class="hud-session glass">
           <div class="hud-pos-block">
             <small>POSITION</small>
-            <div><b id="hud-pos">P4</b><span>/ 6</span></div>
+            <div><b id="hud-pos">P4</b><span id="hud-field-size">/ 20</span></div>
           </div>
           <div class="hud-divider"></div>
           <div class="hud-lap-block">
@@ -72,10 +73,20 @@ export class HudView {
             <div><b id="hud-lap">1 / 3</b><span id="hud-time">0:00.000</span></div>
           </div>
         </div>
-        <div class="hud-lap-strip glass">
-          <div><small>LAST LAP</small><b id="hud-last">--:--.---</b></div>
-          <div><small>BEST LAP</small><b id="hud-best">--:--.---</b></div>
-          <div class="hud-session-state"><small>SESSION</small><b id="hud-session-label"><i class="flag-dot"></i>GRID</b></div>
+        <div class="hud-top-center">
+          <div class="hud-lap-strip glass">
+            <div><small>LAST LAP</small><b id="hud-last">--:--.---</b></div>
+            <div><small>BEST LAP</small><b id="hud-best">--:--.---</b></div>
+            <div class="hud-sector"><small>S1</small><b id="hud-sector-1">--.---</b></div>
+            <div class="hud-sector"><small>S2</small><b id="hud-sector-2">--.---</b></div>
+            <div class="hud-sector"><small>S3</small><b id="hud-sector-3">--.---</b></div>
+            <div class="hud-session-state"><small>SESSION</small><b id="hud-session-label"><i class="flag-dot"></i>GRID</b></div>
+          </div>
+          <div class="hud-metrics glass">
+            <div><small>AVG SPEED</small><b><span id="hud-avg-speed">0</span> <i>KM/H</i></b></div>
+            <div><small>CURVES</small><b id="hud-corner-time">0:00.0</b></div>
+            <div><small>STRAIGHTS</small><b id="hud-straight-time">0:00.0</b></div>
+          </div>
         </div>
         <div class="hud-top-right">
           <div class="hud-weather glass">
@@ -185,10 +196,17 @@ export class HudView {
   private cacheElements(): void {
     const ids = [
       'hud-pos',
+      'hud-field-size',
       'hud-lap',
       'hud-time',
       'hud-last',
       'hud-best',
+      'hud-sector-1',
+      'hud-sector-2',
+      'hud-sector-3',
+      'hud-avg-speed',
+      'hud-corner-time',
+      'hud-straight-time',
       'hud-session-label',
       'hud-weather-icon',
       'hud-weather-label',
@@ -269,11 +287,16 @@ export class HudView {
     this.lastLightsOn = -1;
 
     const config: RaceConfig = race.config;
+    setText(this.els['hud-field-size'] ?? null, `/ ${race.totalCars}`);
     setText(
       this.els['hud-weather-label'] ?? null,
       race.weather === 'rain' ? 'RAIN · WET' : 'SUNNY · DRY',
     );
-    setText(this.els['hud-track-label'] ?? null, race.track.def.name.toUpperCase());
+    const stageSuffix = race.sessionLabel === 'RACE' ? '' : ` · ${race.sessionLabel}`;
+    setText(
+      this.els['hud-track-label'] ?? null,
+      `${race.track.def.name.toUpperCase()}${stageSuffix}`,
+    );
     const weatherIcon = this.els['hud-weather-icon'];
     if (weatherIcon) weatherIcon.innerHTML = race.weather === 'rain' ? icons.rain : icons.sun;
     setText(this.els['hud-gearbox'] ?? null, config.gearbox === 'manual' ? 'MANUAL' : 'AUTO');
@@ -299,6 +322,10 @@ export class HudView {
     setText(this.els['hud-last'] ?? null, formatLapTime(null));
     setText(this.els['hud-best'] ?? null, formatLapTime(null));
     setText(this.els['hud-time'] ?? null, formatLapTime(0));
+    for (const id of SECTOR_IDS) setText(this.els[id] ?? null, '--.---');
+    setText(this.els['hud-avg-speed'] ?? null, '0');
+    setText(this.els['hud-corner-time'] ?? null, formatClock(0));
+    setText(this.els['hud-straight-time'] ?? null, formatClock(0));
     this.els['start-lights']?.classList.remove('is-hidden');
     this.els['lights-out']?.classList.add('is-hidden');
     this.els['hud-wrongway']?.classList.add('is-hidden');
@@ -394,6 +421,28 @@ export class HudView {
     setText(this.els['hud-time'] ?? null, formatLapTime(clock));
     setText(this.els['hud-last'] ?? null, formatLapTime(race.lastLap));
     setText(this.els['hud-best'] ?? null, formatLapTime(race.bestLap));
+
+    for (let i = 0; i < 3; i++) {
+      const id = SECTOR_IDS[i];
+      const element = id ? (this.els[id] ?? null) : null;
+      if (!element) continue;
+      const current = race.currentSectors[i] ?? null;
+      const best = race.bestSectors[i] ?? null;
+      const live = current === null && race.phase === 'racing' && i === race.currentSector;
+      let text = '--.---';
+      if (current !== null) text = formatSectorTime(current);
+      else if (live) text = formatSectorTime(race.currentSectorElapsed);
+      else if (best !== null) text = formatSectorTime(best);
+      setText(element, text);
+      element.classList.toggle('is-live', live);
+      element.classList.toggle(
+        'is-best',
+        current !== null && best !== null && current <= best + 1e-6,
+      );
+    }
+    setText(this.els['hud-avg-speed'] ?? null, String(Math.round(race.averageSpeed * 3.6)));
+    setText(this.els['hud-corner-time'] ?? null, formatClock(race.totalCornerTime));
+    setText(this.els['hud-straight-time'] ?? null, formatClock(race.totalStraightTime));
 
     const sessionLabel = this.els['hud-session-label'];
     if (sessionLabel) {

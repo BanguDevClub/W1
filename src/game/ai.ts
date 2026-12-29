@@ -98,6 +98,16 @@ export function sampleProfile(profile: Float32Array, track: TrackRuntime, s: num
   return a + (b - a) * f;
 }
 
+/** Theoretical flying-lap time implied by a speed profile, used for qualifying. */
+export function estimateFlyingLapTime(track: TrackRuntime, profile: Float32Array): number {
+  let time = 0;
+  for (let i = 0; i < track.count; i++) {
+    const speed = Math.max(profile[i] ?? 0, 5);
+    time += track.ds / speed;
+  }
+  return time;
+}
+
 export interface CreateAiOptions {
   driver: DriverSpec;
   slot: number;

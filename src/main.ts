@@ -15,20 +15,23 @@ import {
   type LapOption,
   REPO_URL,
   type RaceConfig,
+  type RaceMode,
   type TrackId,
   TYRES,
   type TyreCompound,
   type Weather,
 } from './game/config';
-import { formatLapTime, ordinal } from './game/format';
+import { formatClock, formatLapTime, formatSectorTime, ordinal } from './game/format';
 import { RaceSession, type RaceEvent, type ResultRow } from './game/race';
 import { getTrack } from './game/tracks';
+import { GP_STAGE_LABELS, GP_STAGE_LAPS, GrandPrixWeekend } from './game/weekend';
 import { GameWorld } from './game/world';
 import { loadPreferences, type Preferences, savePreferences } from './settings';
 import { HudView } from './ui/hud';
 import { icons } from './ui/icons';
 import { MenuView } from './ui/menu';
 import { buildShellHtml } from './ui/shell';
+import { TelemetryDashboard } from './ui/telemetryDashboard';
 
 type Screen = 'menu' | 'countdown' | 'racing' | 'paused' | 'results';
 
@@ -44,8 +47,10 @@ const prefs: Preferences = loadPreferences();
 let config: RaceConfig = { ...prefs.config };
 let world: GameWorld | null = null;
 let race: RaceSession | null = null;
+let weekend: GrandPrixWeekend | null = null;
 let menu: MenuView | null = null;
 let hud: HudView | null = null;
+let telemetry: TelemetryDashboard | null = null;
 let audio: AudioEngine | null = null;
 let screen: Screen = 'menu';
 let pausedFrom: 'countdown' | 'racing' = 'racing';
@@ -127,6 +132,7 @@ function setScreen(next: Screen): void {
     if (next === 'menu') hud.hide();
     else hud.show();
   }
+  if (telemetry?.isOpen && next !== 'paused' && next !== 'results') telemetry.close();
   if (next === 'menu' || next === 'paused' || next === 'results') keys.clear();
 }
 
@@ -145,9 +151,8 @@ function updateConfig(patch: Partial<RaceConfig>, rebuildScene: boolean): void {
 // Race lifecycle
 // ---------------------------------------------------------------------------
 
-function startNewRace(): void {
+function beginSession(raceSession: RaceSession): void {
   if (!world || !audio) return;
-  const raceSession = new RaceSession({ ...config, seed: randomSeed() });
   race = raceSession;
   hideResults();
   audio.unlock();
@@ -159,6 +164,48 @@ function startNewRace(): void {
   pausedFrom = 'countdown';
   setScreen('countdown');
   lastFrame = performance.now();
+}
+
+function startNewRace(): void {
+  const seed = randomSeed();
+  if (config.mode === 'grand-prix') {
+    weekend = new GrandPrixWeekend({ ...config, seed });
+    beginSession(weekend.session);
+    return;
+  }
+  weekend = null;
+  beginSession(new RaceSession({ ...config, seed }));
+}
+
+function openTelemetryDashboard(): void {
+  if (!race || !telemetry) return;
+  telemetry.open({
+    sessionLabel: race.sessionLabel,
+    trackName: race.track.def.name,
+    weatherLabel: race.weather === 'rain' ? 'Wet' : 'Dry',
+    totalLaps: race.laps,
+    raceTime: race.summary?.raceTime ?? race.raceTime,
+    isFinal: race.summary !== null,
+    drivers: race.summary?.driverMetrics ?? race.getDriverMetrics(),
+  });
+}
+
+function restartCurrentRace(): void {
+  if (weekend) {
+    beginSession(weekend.restartStage());
+    return;
+  }
+  startNewRace();
+}
+
+function advanceResults(): void {
+  if (weekend && race && weekend.session === race && race.summary && !weekend.isFinalStage) {
+    if (weekend.results[weekend.stage]) return;
+    const next = weekend.advance();
+    if (next) beginSession(next);
+    return;
+  }
+  startNewRace();
 }
 
 function pauseRace(): void {
@@ -185,6 +232,7 @@ function goToGarage(): void {
   audio?.stopRace();
   audio?.setPaused(false);
   race = null;
+  weekend = null;
   hideResults();
   keys.clear();
   setScreen('menu');
@@ -196,16 +244,25 @@ function goToGarage(): void {
 function updatePauseContent(raceSession: RaceSession): void {
   const track = raceSession.track;
   const p = raceSession.player;
+  const stage = raceSession.sessionLabel === 'RACE' ? '' : ` · ${raceSession.sessionLabel}`;
   byId('pause-sub').textContent =
-    `${track.def.name} · Lap ${raceSession.currentLap} / ${raceSession.laps} · ${
+    `${track.def.name}${stage} · Lap ${raceSession.currentLap} / ${raceSession.laps} · ${
       raceSession.weather === 'rain' ? 'Wet' : 'Dry'
     } · ${DIFFICULTIES[raceSession.config.difficulty].label} AI`;
   byId('pause-pos').textContent =
     raceSession.phase === 'retired' ? 'DNF' : `P${raceSession.position}`;
+  byId('restart-btn').textContent = weekend ? 'Restart session' : 'Restart race';
   const tyre = TYRES[raceSession.setup.tyre];
+  const sectors = raceSession.bestSectors;
   byId('pause-stats').innerHTML = `
     <div><small>BEST LAP</small><b>${formatLapTime(raceSession.bestLap)}</b></div>
+    <div><small>AVG SPEED</small><b>${Math.round(raceSession.averageSpeed * 3.6)} <i>KM/H</i></b></div>
     <div><small>TOP SPEED</small><b>${Math.round(raceSession.topSpeed * 3.6)} <i>KM/H</i></b></div>
+    <div><small>S1 BEST</small><b>${formatSectorTime(sectors[0])}</b></div>
+    <div><small>S2 BEST</small><b>${formatSectorTime(sectors[1])}</b></div>
+    <div><small>S3 BEST</small><b>${formatSectorTime(sectors[2])}</b></div>
+    <div><small>CURVES</small><b>${formatClock(raceSession.totalCornerTime)}</b></div>
+    <div><small>STRAIGHTS</small><b>${formatClock(raceSession.totalStraightTime)}</b></div>
     <div><small>TYRES</small><b>${tyre.label} · ${Math.round(p.tyreWear)}%</b></div>
     <div><small>FUEL</small><b>${p.fuel.toFixed(1)} L · ${Math.round(raceSession.fuelPct)}%</b></div>
     <div><small>DAMAGE</small><b>${Math.round(p.damage)}%</b></div>
@@ -277,17 +334,38 @@ function showResults(raceSession: RaceSession): void {
   const summary = raceSession.summary;
   if (!summary) return;
   const track = getTrack(summary.trackId);
+  const isQualifying = summary.sessionKind === 'qualifying';
+  const activeWeekend = weekend?.session === raceSession ? weekend : null;
+  const nextStage = activeWeekend?.nextStage ?? null;
+  const fieldSize = summary.rows.length;
   audio?.stopRace();
   audio?.setPaused(false);
   keys.clear();
   raceSession.resetInput();
 
   const overlay = byId('results');
-  byId('results-eyebrow').textContent = `${
-    summary.weather === 'rain' ? 'WET GRAND PRIX' : 'CHEQUERED FLAG'
-  } · ${track.def.name.toUpperCase()}`;
+  let eyebrow = `${summary.weather === 'rain' ? 'WET GRAND PRIX' : 'CHEQUERED FLAG'} · ${track.def.name.toUpperCase()}`;
+  if (isQualifying) {
+    eyebrow = `QUALIFYING · ${track.def.name.toUpperCase()}`;
+  } else if (activeWeekend && raceSession.sessionLabel === 'SPRINT') {
+    eyebrow = `SPRINT · ${track.def.name.toUpperCase()}`;
+  } else if (activeWeekend && raceSession.sessionLabel === 'FEATURE') {
+    eyebrow = `${summary.weather === 'rain' ? 'WET GRAND PRIX' : 'GRAND PRIX'} · ${track.def.name.toUpperCase()}`;
+  }
+  byId('results-eyebrow').textContent = eyebrow;
+
+  let titleText: string = summary.headline;
+  if (summary.headline === 'POLE') titleText = 'POLE POSITION';
+  else if (isQualifying && summary.headline === 'CLASSIFIED') titleText = 'QUALIFYING CLASSIFIED';
+  else if (
+    summary.headline === 'VICTORY' &&
+    activeWeekend &&
+    raceSession.sessionLabel === 'FEATURE'
+  ) {
+    titleText = 'GRAND PRIX VICTORY';
+  }
   const title = byId('results-title');
-  title.innerHTML = `${summary.headline}<span>.</span>`;
+  title.innerHTML = `${titleText}<span>.</span>`;
   const badge = byId('results-badge');
   badge.classList.toggle('is-dnf', summary.headline === 'RETIRED');
   byId('results-pos').textContent =
@@ -295,14 +373,24 @@ function showResults(raceSession: RaceSession): void {
 
   const difficulty = DIFFICULTIES[summary.difficulty].label;
   const sub = byId('results-sub');
-  if (summary.headline === 'RETIRED') {
+  if (isQualifying) {
+    const practiceCount = summary.stats.lapTimes.length;
+    const gridText =
+      summary.headline === 'RETIRED' || summary.position === null
+        ? 'Retired — no grid position'
+        : `${ordinal(summary.position)} of ${fieldSize}`;
+    sub.textContent = `${gridText} · ${practiceCount} practice ${
+      practiceCount === 1 ? 'lap' : 'laps'
+    } · Best ${formatLapTime(summary.stats.bestLap)} · ${track.def.name} · ${difficulty} AI`;
+  } else if (summary.headline === 'RETIRED') {
     const reason = summary.reason === 'fuel' ? 'Out of fuel' : 'Retired with damage';
     sub.textContent = `${reason} · Lap ${Math.min(
       summary.totalLaps,
       summary.stats.lapsCompleted + 1,
     )} of ${summary.totalLaps} · ${track.def.name} · ${difficulty} AI`;
   } else {
-    sub.textContent = `${summary.position ? ordinal(summary.position) : '—'} of 6 · ${
+    const sprintPrefix = activeWeekend && raceSession.sessionLabel === 'SPRINT' ? 'Sprint · ' : '';
+    sub.textContent = `${sprintPrefix}${summary.position ? ordinal(summary.position) : '—'} of ${fieldSize} · ${
       summary.totalLaps
     } laps · ${formatLapTime(summary.raceTime)} · ${track.def.name} · ${difficulty} AI · ${
       summary.weather === 'rain' ? 'Wet' : 'Sunny'
@@ -312,12 +400,27 @@ function showResults(raceSession: RaceSession): void {
   byId('results-body').innerHTML = summary.rows.map(resultRowHtml).join('');
 
   const fastestCard = byId('fastest-card');
-  if (summary.fastestLap) {
+  if (isQualifying) {
+    const laps = summary.stats.lapTimes;
+    const lapList =
+      laps.length > 0
+        ? laps.map((time, index) => `P${index + 1} ${formatLapTime(time)}`).join(' · ')
+        : 'No timed lap';
+    const poleNote = summary.fastestLap ? ` · ${summary.fastestLap.driver.code} ON POLE` : '';
+    fastestCard.innerHTML = `
+      <div class="fastest-icon">${icons.flag}</div>
+      <div>
+        <small>PRACTICE TIMES${poleNote}</small>
+        <b>${formatLapTime(summary.stats.bestLap)}</b>
+        <span>${lapList}</span>
+      </div>
+    `;
+  } else if (summary.fastestLap) {
     const fl = summary.fastestLap;
     fastestCard.innerHTML = `
       <div class="fastest-icon">${icons.flag}</div>
       <div>
-        <small>FASTEST LAP · DHL? NO — PURE PACE</small>
+        <small>FASTEST LAP</small>
         <b>${formatLapTime(fl.time)}</b>
         <span>${fl.driver.code} · ${fl.driver.isPlayer ? 'You' : fl.driver.name} · Lap ${fl.lapNumber}</span>
       </div>
@@ -330,14 +433,30 @@ function showResults(raceSession: RaceSession): void {
   }
 
   const stats = summary.stats;
+  const sectors = stats.bestSectors;
   byId('results-stats').innerHTML = `
     <div><small>BEST LAP</small><b>${formatLapTime(stats.bestLap)}</b></div>
+    <div><small>AVG SPEED</small><b>${Math.round(stats.averageSpeedKmh)} <i>KM/H</i></b></div>
     <div><small>TOP SPEED</small><b>${Math.round(stats.topSpeedKmh)} <i>KM/H</i></b></div>
     <div><small>LAPS LED</small><b>${stats.lapsLed}</b></div>
+    <div><small>BEST S1</small><b>${formatSectorTime(sectors[0])}</b></div>
+    <div><small>BEST S2</small><b>${formatSectorTime(sectors[1])}</b></div>
+    <div><small>BEST S3</small><b>${formatSectorTime(sectors[2])}</b></div>
+    <div><small>CURVES</small><b>${formatClock(stats.cornerTime)}</b></div>
+    <div><small>STRAIGHTS</small><b>${formatClock(stats.straightTime)}</b></div>
     <div><small>FUEL LEFT</small><b>${stats.fuelRemaining.toFixed(1)} <i>L</i></b></div>
     <div><small>TYRES LEFT</small><b>${Math.round(stats.tyreWear)}<i>%</i></b></div>
     <div><small>DAMAGE</small><b>${Math.round(stats.damage)}<i>%</i></b></div>
   `;
+
+  const primaryLabel = byId('results-primary-label');
+  if (nextStage) {
+    primaryLabel.innerHTML = `${icons.flag} Start ${GP_STAGE_LABELS[nextStage]} · ${GP_STAGE_LAPS[nextStage]} laps`;
+  } else if (activeWeekend) {
+    primaryLabel.innerHTML = `${icons.flag} New Grand Prix`;
+  } else {
+    primaryLabel.innerHTML = `${icons.flag} Race again`;
+  }
 
   overlay.classList.remove('is-hidden');
   setScreen('results');
@@ -432,6 +551,13 @@ function handleRecover(): void {
 
 function onKeyDown(event: KeyboardEvent): void {
   const code = event.code;
+  if (telemetry?.isOpen) {
+    if (code === 'Escape') {
+      event.preventDefault();
+      telemetry.close();
+    }
+    return;
+  }
   const driving = screen === 'racing' || screen === 'countdown';
 
   if (code === 'Escape' || code === 'KeyP') {
@@ -455,7 +581,7 @@ function onKeyDown(event: KeyboardEvent): void {
     }
     if (screen === 'results') {
       event.preventDefault();
-      startNewRace();
+      advanceResults();
       return;
     }
     if (screen === 'paused') {
@@ -592,6 +718,7 @@ async function boot(): Promise<void> {
 
   app.innerHTML = buildShellHtml();
   buildPauseGraphicsOptions();
+  telemetry = new TelemetryDashboard(byId('telemetry'));
 
   try {
     world = new GameWorld(byId('stage'));
@@ -609,6 +736,7 @@ async function boot(): Promise<void> {
       if (id === config.trackId) return;
       updateConfig({ trackId: id }, true);
     },
+    onMode: (mode: RaceMode) => updateConfig({ mode }, false),
     onDifficulty: (difficulty: Difficulty) => updateConfig({ difficulty }, false),
     onWeather: (weather: Weather) => {
       if (weather === config.weather) return;
@@ -633,9 +761,11 @@ async function boot(): Promise<void> {
   byId('hud-sound-btn').addEventListener('click', toggleMute);
   byId('hud-pause-btn').addEventListener('click', pauseRace);
   byId('resume-btn').addEventListener('click', resumeRace);
-  byId('restart-btn').addEventListener('click', startNewRace);
+  byId('pause-telemetry-btn').addEventListener('click', openTelemetryDashboard);
+  byId('restart-btn').addEventListener('click', restartCurrentRace);
   byId('quit-btn').addEventListener('click', goToGarage);
-  byId('race-again-btn').addEventListener('click', startNewRace);
+  byId('race-again-btn').addEventListener('click', advanceResults);
+  byId('results-telemetry-btn').addEventListener('click', openTelemetryDashboard);
   byId('garage-btn').addEventListener('click', goToGarage);
 
   window.addEventListener('keydown', onKeyDown);

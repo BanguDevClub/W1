@@ -21,4 +21,8 @@ export const icons = {
   fuel: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M14 8h2.2l2.8 3v5.5a1.7 1.7 0 0 1-3.4 0V12H14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   wrench:
     '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M14.5 6.3a4.2 4.2 0 0 0 5.2 4.1L11 19.1a2.4 2.4 0 0 1-3.4-3.4l8.8-8.4a4.2 4.2 0 0 1-1.9-1Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><circle cx="9.1" cy="17.2" r="0.8" fill="currentColor"/></svg>',
+  chart:
+    '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4.5 19.5h15M6.5 16V9.5M11 16V5.5M15.5 16v-7M20 16V7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  close:
+    '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
 } as const;

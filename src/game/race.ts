@@ -4,12 +4,15 @@ import {
   type AiDriverState,
   type AiOtherCar,
   createAiDriver,
+  estimateFlyingLapTime,
   type Rng,
 } from './ai';
 import {
   AI_DRIVERS,
+  type AiLevel,
   type DifficultyPreset,
   DIFFICULTIES,
+  DRIVERS,
   type DriverSpec,
   type GearboxMode,
   PLAYER_DRIVER,
@@ -38,9 +41,23 @@ import {
 
 export const FIXED_STEP = 1 / 120;
 export const PLAYER_GRID_SLOT = 3;
+export const SECTOR_COUNT = 3;
 
 export type RacePhase = 'countdown' | 'racing' | 'finished' | 'retired';
 export type FinishReason = 'finished' | 'damage' | 'fuel';
+export type SessionKind = 'race' | 'qualifying';
+export type SectorTimes = [number | null, number | null, number | null];
+
+export interface RaceSessionOptions {
+  /** Overrides `config.laps`; used by Grand Prix weekend stages. */
+  laps?: number;
+  /** Qualifying sessions classify the field by best lap instead of race order. */
+  session?: SessionKind;
+  /** Driver IDs in starting order (P1 first). Missing drivers fill the remaining slots. */
+  gridOrder?: readonly string[];
+  /** Display label such as RACE, SPRINT, FEATURE or QUALIFYING. */
+  label?: string;
+}
 
 export type RaceEvent =
   | { type: 'go' }
@@ -73,6 +90,10 @@ export interface AiRacer {
   lapTimes: number[];
   finishTime: number | null;
   contactCooldown: number;
+  /** Grid distance used to measure distance covered by this rival. */
+  startD: number;
+  /** Theoretical flying lap used to rank rivals in qualifying. */
+  qualifyingTime: number;
 }
 
 export interface StandingRow {
@@ -118,6 +139,12 @@ export interface RaceStats {
   bestLap: number | null;
   lastLap: number | null;
   topSpeedKmh: number;
+  averageSpeedKmh: number;
+  bestSectors: SectorTimes;
+  lastSectors: SectorTimes;
+  cornerTime: number;
+  straightTime: number;
+  lapTimes: number[];
   fuelRemaining: number;
   fuelPct: number;
   tyreWear: number;
@@ -129,18 +156,57 @@ export interface RaceStats {
   gearbox: GearboxMode;
 }
 
+/** Per-driver car and race telemetry, recorded for every car in the field. */
+export interface DriverMetrics {
+  driver: DriverSpec;
+  isPlayer: boolean;
+  position: number | null;
+  lapsCompleted: number;
+  bestLap: number | null;
+  lastLap: number | null;
+  lapTimes: number[];
+  bestSectors: SectorTimes;
+  lastSectors: SectorTimes;
+  averageSpeedKmh: number;
+  topSpeedKmh: number;
+  cornerTime: number;
+  straightTime: number;
+  distanceKm: number;
+  finished: boolean;
+  retired: boolean;
+  aiLevel: AiLevel | null;
+}
+
 export interface RaceSummary {
   reason: FinishReason;
-  headline: 'VICTORY' | 'PODIUM' | 'CLASSIFIED' | 'RETIRED';
+  headline: 'VICTORY' | 'PODIUM' | 'POLE' | 'CLASSIFIED' | 'RETIRED';
   position: number | null;
   rows: ResultRow[];
   fastestLap: { driver: DriverSpec; time: number; lapNumber: number; isPlayer: boolean } | null;
   stats: RaceStats;
+  driverMetrics: DriverMetrics[];
   raceTime: number;
   totalLaps: number;
   trackId: TrackId;
   weather: Weather;
   difficulty: RaceConfig['difficulty'];
+  sessionKind: SessionKind;
+  sessionLabel: string;
+}
+
+interface AiTelemetry {
+  topSpeed: number;
+  bestSectors: SectorTimes;
+  lastSectors: SectorTimes;
+  currentSectors: SectorTimes;
+  currentSector: number;
+  sectorStartTime: number;
+  cornerTime: number;
+  straightTime: number;
+  lapCornerTime: number;
+  lapStraightTime: number;
+  lastLapCornerTime: number | null;
+  lastLapStraightTime: number | null;
 }
 
 interface LiveEntry {
@@ -172,6 +238,23 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+function createAiTelemetry(): AiTelemetry {
+  return {
+    topSpeed: 0,
+    bestSectors: [null, null, null],
+    lastSectors: [null, null, null],
+    currentSectors: [null, null, null],
+    currentSector: 0,
+    sectorStartTime: 0,
+    cornerTime: 0,
+    straightTime: 0,
+    lapCornerTime: 0,
+    lapStraightTime: 0,
+    lastLapCornerTime: null,
+    lastLapStraightTime: null,
+  };
+}
+
 export class RaceSession {
   readonly config: RaceConfig;
   readonly track: TrackRuntime;
@@ -181,6 +264,10 @@ export class RaceSession {
   readonly setup: VehicleSetup;
   readonly laps: number;
   readonly totalDistance: number;
+  readonly sessionKind: SessionKind;
+  readonly sessionLabel: string;
+  readonly gridOrder: readonly string[];
+  readonly startD: number;
   readonly player: VehicleState;
   readonly aiRacers: readonly AiRacer[];
   readonly lightsOutAt: number;
@@ -209,14 +296,28 @@ export class RaceSession {
     isPlayer: boolean;
   } | null = null;
 
+  // Sectors and driving-time telemetry
+  bestSectors: SectorTimes = [null, null, null];
+  lastSectors: SectorTimes = [null, null, null];
+  currentSectors: SectorTimes = [null, null, null];
+  currentSector = 0;
+  totalCornerTime = 0;
+  totalStraightTime = 0;
+  lapCornerTime = 0;
+  lapStraightTime = 0;
+  lastLapCornerTime: number | null = null;
+  lastLapStraightTime: number | null = null;
+
   private readonly rng: MulberryRng;
+  private readonly aiTelemetry: AiTelemetry[];
   private readonly input: DriverInput = { ...EMPTY_INPUT };
   private readonly pendingShift = { up: false, down: false };
   private readonly events: RaceEvent[] = [];
   private readonly playerPrev: PlayerRenderPose;
   private readonly aiPrev: AiRenderPose[];
   private accumulator = 0;
-  private lastPlayerPosition = PLAYER_GRID_SLOT + 1;
+  private sectorStartTime = 0;
+  private lastPlayerPosition = 1;
   private wrongWayTimer = 0;
   private fuelStallTimer = 0;
   private warnedTyre = false;
@@ -224,14 +325,17 @@ export class RaceSession {
   private warnedFuelEmpty = false;
   private warnedDamage = false;
 
-  constructor(config: RaceConfig) {
+  constructor(config: RaceConfig, options: RaceSessionOptions = {}) {
     this.config = config;
     this.track = getTrack(config.trackId);
     this.weather = config.weather;
     this.gearbox = config.gearbox;
     this.difficulty = DIFFICULTIES[config.difficulty];
-    this.laps = config.laps;
-    this.totalDistance = this.track.length * config.laps;
+    this.sessionKind = options.session ?? 'race';
+    this.sessionLabel =
+      options.label ?? (this.sessionKind === 'qualifying' ? 'QUALIFYING' : 'RACE');
+    this.laps = options.laps ?? config.laps;
+    this.totalDistance = this.track.length * this.laps;
     this.seed = (config.seed ?? (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) >>> 0;
     this.rng = mulberry32(this.seed);
 
@@ -239,12 +343,15 @@ export class RaceSession {
       weather: config.weather,
       gearbox: config.gearbox,
       tyre: config.tyre,
-      laps: config.laps,
+      laps: this.laps,
     });
     this.player = createVehicleState(this.setup);
 
-    const grid = buildGridSlots(this.track, 6);
-    const playerSlot = grid[PLAYER_GRID_SLOT] ?? { d: -36, lat: 2 };
+    this.gridOrder = this.resolveGridOrder(options.gridOrder);
+    const grid = buildGridSlots(this.track, DRIVERS.length);
+    const playerGridIndex = Math.max(0, this.gridOrder.indexOf(PLAYER_DRIVER.id));
+    const playerSlot = grid[playerGridIndex] ?? { d: -36, lat: 2 };
+    this.startD = playerSlot.d;
     placeVehicle(this.player, this.track, playerSlot.d, playerSlot.lat);
     this.playerPrev = {
       x: this.player.x,
@@ -253,16 +360,16 @@ export class RaceSession {
       d: this.player.d,
       speed: this.player.speed,
     };
+    this.lastPlayerPosition = playerGridIndex + 1;
 
     const aiLevels = assignAiLevels(this.difficulty, AI_DRIVERS.length, this.rng);
-    const aiSlots = [0, 1, 2, 4, 5];
     const racers: AiRacer[] = [];
     for (let i = 0; i < AI_DRIVERS.length; i++) {
       const driver = AI_DRIVERS[i];
-      const gridIndex = aiSlots[i] ?? i;
-      const slot = grid[gridIndex] ?? { d: -9, lat: 0 };
       if (!driver) continue;
-      const quality = clamp(1 - i * 0.12 + (this.rng() - 0.5) * 0.04, 0.15, 1);
+      const gridIndex = Math.max(0, this.gridOrder.indexOf(driver.id));
+      const slot = grid[gridIndex] ?? { d: -9, lat: 0 };
+      const quality = clamp(1 - i * 0.042 + (this.rng() - 0.5) * 0.04, 0.15, 1);
       const state = createAiDriver({
         driver,
         slot: gridIndex,
@@ -276,6 +383,7 @@ export class RaceSession {
       });
       racers.push({
         state,
+        startD: slot.d,
         lapsCompleted: 0,
         lapStartTime: 0,
         lastLap: null,
@@ -283,9 +391,11 @@ export class RaceSession {
         lapTimes: [],
         finishTime: null,
         contactCooldown: 0,
+        qualifyingTime: estimateFlyingLapTime(this.track, state.profile),
       });
     }
     this.aiRacers = racers;
+    this.aiTelemetry = racers.map(() => createAiTelemetry());
     this.aiPrev = racers.map((racer) => ({
       d: racer.state.d,
       lat: racer.state.lat,
@@ -296,6 +406,35 @@ export class RaceSession {
     this.lightsOutAt = 0.7 + 4 * 0.65 + 0.65 + 0.75 + this.rng() * 0.95;
   }
 
+  private resolveGridOrder(requested: readonly string[] | undefined): string[] {
+    const allIds = DRIVERS.map((driver) => driver.id);
+    const order: string[] = [];
+    const seen = new Set<string>();
+    if (requested && requested.length > 0) {
+      for (const id of requested) {
+        if (!allIds.includes(id) || seen.has(id)) continue;
+        order.push(id);
+        seen.add(id);
+      }
+    }
+    if (order.length === 0) {
+      const aiIds = AI_DRIVERS.map((driver) => driver.id);
+      const playerSlot = Math.min(PLAYER_GRID_SLOT, DRIVERS.length - 1);
+      aiIds.splice(playerSlot, 0, PLAYER_DRIVER.id);
+      return aiIds;
+    }
+    for (const id of allIds) {
+      if (seen.has(id)) continue;
+      order.push(id);
+      seen.add(id);
+    }
+    return order;
+  }
+
+  get totalCars(): number {
+    return this.aiRacers.length + 1;
+  }
+
   get currentLap(): number {
     return Math.min(this.laps, this.lapsCompleted + 1);
   }
@@ -303,6 +442,19 @@ export class RaceSession {
   get currentLapTime(): number {
     if (this.phase === 'countdown') return 0;
     return Math.max(0, this.raceTime - this.lapStartTime);
+  }
+
+  /** Live average speed over the race distance covered so far. */
+  get averageSpeed(): number {
+    if (this.phase === 'countdown' || this.raceTime <= 0) return 0;
+    const distance = Math.max(0, this.player.d - this.startD);
+    return distance / this.raceTime;
+  }
+
+  /** Elapsed time in the currently active sector. */
+  get currentSectorElapsed(): number {
+    if (this.phase === 'countdown') return 0;
+    return Math.max(0, this.raceTime - this.sectorStartTime);
   }
 
   get fuelPct(): number {
@@ -317,7 +469,7 @@ export class RaceSession {
     if (this.summary?.position) return this.summary.position;
     const order = this.liveOrder();
     const index = order.findIndex((entry) => entry.isPlayer);
-    return index >= 0 ? index + 1 : PLAYER_GRID_SLOT + 1;
+    return index >= 0 ? index + 1 : this.lastPlayerPosition;
   }
 
   /** Interpolation factor between the previous and current fixed step for rendering. */
@@ -453,6 +605,31 @@ export class RaceSession {
     });
   }
 
+  /** Snapshot of car and race telemetry for all drivers, ordered by live position. */
+  getDriverMetrics(): DriverMetrics[] {
+    const positions = new Map<string, number>();
+    for (const row of this.getStandings()) positions.set(row.driver.id, row.position);
+
+    const metrics: DriverMetrics[] = [
+      this.playerDriverMetrics(positions.get(PLAYER_DRIVER.id) ?? null),
+    ];
+    for (let i = 0; i < this.aiRacers.length; i++) {
+      const racer = this.aiRacers[i];
+      const telemetry = this.aiTelemetry[i];
+      if (!racer || !telemetry) continue;
+      metrics.push(
+        this.aiDriverMetrics(racer, telemetry, positions.get(racer.state.driver.id) ?? null),
+      );
+    }
+    metrics.sort((a, b) => {
+      const pa = a.position ?? Number.MAX_SAFE_INTEGER;
+      const pb = b.position ?? Number.MAX_SAFE_INTEGER;
+      if (pa !== pb) return pa - pb;
+      return a.driver.code.localeCompare(b.driver.code);
+    });
+    return metrics;
+  }
+
   update(dt: number): void {
     const safeDt = Number.isFinite(dt) ? clamp(dt, 0, 0.1) : 0;
     if (safeDt <= 0) return;
@@ -544,8 +721,15 @@ export class RaceSession {
 
     this.topSpeed = Math.max(this.topSpeed, this.player.speed);
     this.updateWarnings();
+    this.updatePlayerMetrics(dt);
 
-    for (const racer of this.aiRacers) this.updateAiProgress(racer);
+    for (let i = 0; i < this.aiRacers.length; i++) {
+      const racer = this.aiRacers[i];
+      const telemetry = this.aiTelemetry[i];
+      if (!racer || !telemetry) continue;
+      this.updateAiTelemetry(racer, telemetry, dt);
+      this.updateAiProgress(racer, telemetry);
+    }
 
     this.resolvePlayerCollisions();
     if (this.phase !== 'racing') return;
@@ -611,21 +795,88 @@ export class RaceSession {
     }
   }
 
-  private updateAiProgress(racer: AiRacer): void {
+  private recordBestSectorIn(target: SectorTimes, index: number, time: number): void {
+    const previous = target[index] ?? null;
+    if (previous === null || time < previous) target[index] = time;
+  }
+
+  private updatePlayerMetrics(dt: number): void {
+    if (this.phase !== 'racing' || this.player.retired) return;
+    if (this.track.isCornerAt(this.player.s)) {
+      this.totalCornerTime += dt;
+      this.lapCornerTime += dt;
+    } else {
+      this.totalStraightTime += dt;
+      this.lapStraightTime += dt;
+    }
+
+    const length = this.track.length;
+    while (this.currentSector < SECTOR_COUNT - 1) {
+      const boundary =
+        this.lapsCompleted * length + ((this.currentSector + 1) * length) / SECTOR_COUNT;
+      if (this.player.d < boundary) break;
+      const split = Math.max(0, this.raceTime - this.sectorStartTime);
+      this.currentSectors[this.currentSector] = split;
+      this.recordBestSectorIn(this.bestSectors, this.currentSector, split);
+      this.currentSector += 1;
+      this.sectorStartTime = this.raceTime;
+    }
+  }
+
+  private updateAiTelemetry(racer: AiRacer, telemetry: AiTelemetry, dt: number): void {
+    telemetry.topSpeed = Math.max(telemetry.topSpeed, racer.state.speed);
+    if (racer.finishTime !== null) return;
+
+    if (this.track.isCornerAt(racer.state.d)) {
+      telemetry.cornerTime += dt;
+      telemetry.lapCornerTime += dt;
+    } else {
+      telemetry.straightTime += dt;
+      telemetry.lapStraightTime += dt;
+    }
+
+    const length = this.track.length;
+    while (telemetry.currentSector < SECTOR_COUNT - 1) {
+      const boundary =
+        racer.lapsCompleted * length + ((telemetry.currentSector + 1) * length) / SECTOR_COUNT;
+      if (racer.state.d < boundary) break;
+      const split = Math.max(0, this.raceTime - telemetry.sectorStartTime);
+      telemetry.currentSectors[telemetry.currentSector] = split;
+      this.recordBestSectorIn(telemetry.bestSectors, telemetry.currentSector, split);
+      telemetry.currentSector += 1;
+      telemetry.sectorStartTime = this.raceTime;
+    }
+  }
+
+  private updateAiProgress(racer: AiRacer, telemetry: AiTelemetry): void {
     const length = this.track.length;
     while (racer.finishTime === null && racer.state.d >= (racer.lapsCompleted + 1) * length) {
       const lapTime = this.raceTime - racer.lapStartTime;
+      const finalSplit = Math.max(0, this.raceTime - telemetry.sectorStartTime);
+      telemetry.currentSectors[2] = finalSplit;
+      this.recordBestSectorIn(telemetry.bestSectors, 2, finalSplit);
+      telemetry.lastSectors = [
+        telemetry.currentSectors[0],
+        telemetry.currentSectors[1],
+        finalSplit,
+      ];
+      telemetry.currentSectors = [null, null, null];
+      telemetry.currentSector = 0;
+      telemetry.sectorStartTime = this.raceTime;
+      telemetry.lastLapCornerTime = telemetry.lapCornerTime;
+      telemetry.lastLapStraightTime = telemetry.lapStraightTime;
+      telemetry.lapCornerTime = 0;
+      telemetry.lapStraightTime = 0;
+
       racer.lastLap = lapTime;
       racer.lapTimes.push(lapTime);
       if (racer.bestLap === null || lapTime < racer.bestLap) racer.bestLap = lapTime;
       racer.lapsCompleted += 1;
       racer.lapStartTime = this.raceTime;
 
-      const sessionBest = this.considerOverallFastest(
-        racer.state.driver,
-        lapTime,
-        racer.lapsCompleted,
-      );
+      const sessionBest =
+        this.sessionKind === 'race' &&
+        this.considerOverallFastest(racer.state.driver, lapTime, racer.lapsCompleted);
       if (sessionBest) {
         this.events.push({
           type: 'fastestLap',
@@ -648,6 +899,18 @@ export class RaceSession {
     const length = this.track.length;
     while (this.phase === 'racing' && this.player.d >= (this.lapsCompleted + 1) * length) {
       const lapTime = this.raceTime - this.lapStartTime;
+      const finalSplit = Math.max(0, this.raceTime - this.sectorStartTime);
+      this.currentSectors[2] = finalSplit;
+      this.recordBestSectorIn(this.bestSectors, 2, finalSplit);
+      this.lastSectors = [this.currentSectors[0], this.currentSectors[1], finalSplit];
+      this.currentSectors = [null, null, null];
+      this.currentSector = 0;
+      this.sectorStartTime = this.raceTime;
+      this.lastLapCornerTime = this.lapCornerTime;
+      this.lastLapStraightTime = this.lapStraightTime;
+      this.lapCornerTime = 0;
+      this.lapStraightTime = 0;
+
       this.lastLap = lapTime;
       this.lapTimes.push(lapTime);
       const personalBest = this.bestLap === null || lapTime < this.bestLap;
@@ -836,7 +1099,182 @@ export class RaceSession {
       .sort(RaceSession.compareEntries);
   }
 
+  private buildStats(): RaceStats {
+    return {
+      bestLap: this.bestLap,
+      lastLap: this.lastLap,
+      topSpeedKmh: this.topSpeed * 3.6,
+      averageSpeedKmh: this.averageSpeed * 3.6,
+      bestSectors: [this.bestSectors[0], this.bestSectors[1], this.bestSectors[2]],
+      lastSectors: [this.lastSectors[0], this.lastSectors[1], this.lastSectors[2]],
+      cornerTime: this.totalCornerTime,
+      straightTime: this.totalStraightTime,
+      lapTimes: [...this.lapTimes],
+      fuelRemaining: this.player.fuel,
+      fuelPct: this.fuelPct,
+      tyreWear: this.player.tyreWear,
+      tyreTemp: this.player.tyreTemp,
+      tyre: this.setup.tyre,
+      damage: this.player.damage,
+      lapsCompleted: Math.min(this.lapsCompleted, this.laps),
+      lapsLed: this.lapsLed,
+      gearbox: this.setup.gearbox,
+    };
+  }
+
+  private playerDriverMetrics(position: number | null): DriverMetrics {
+    const elapsed = this.phase === 'countdown' ? 0 : (this.finishTime ?? this.raceTime);
+    const distance = Math.max(0, this.player.d - this.startD);
+    return {
+      driver: PLAYER_DRIVER,
+      isPlayer: true,
+      position,
+      lapsCompleted: Math.min(this.lapsCompleted, this.laps),
+      bestLap: this.bestLap,
+      lastLap: this.lastLap,
+      lapTimes: [...this.lapTimes],
+      bestSectors: [this.bestSectors[0], this.bestSectors[1], this.bestSectors[2]],
+      lastSectors: [this.lastSectors[0], this.lastSectors[1], this.lastSectors[2]],
+      averageSpeedKmh: elapsed > 0 ? (distance / elapsed) * 3.6 : 0,
+      topSpeedKmh: this.topSpeed * 3.6,
+      cornerTime: this.totalCornerTime,
+      straightTime: this.totalStraightTime,
+      distanceKm: distance / 1000,
+      finished: this.finishTime !== null,
+      retired: this.player.retired,
+      aiLevel: null,
+    };
+  }
+
+  private aiDriverMetrics(
+    racer: AiRacer,
+    telemetry: AiTelemetry,
+    position: number | null,
+  ): DriverMetrics {
+    const elapsed = racer.finishTime ?? this.raceTime;
+    const distance = Math.max(0, racer.state.d - racer.startD);
+    return {
+      driver: racer.state.driver,
+      isPlayer: false,
+      position,
+      lapsCompleted: Math.min(racer.lapsCompleted, this.laps),
+      bestLap: racer.bestLap,
+      lastLap: racer.lastLap,
+      lapTimes: [...racer.lapTimes],
+      bestSectors: [telemetry.bestSectors[0], telemetry.bestSectors[1], telemetry.bestSectors[2]],
+      lastSectors: [telemetry.lastSectors[0], telemetry.lastSectors[1], telemetry.lastSectors[2]],
+      averageSpeedKmh: elapsed > 0 ? (distance / elapsed) * 3.6 : 0,
+      topSpeedKmh: telemetry.topSpeed * 3.6,
+      cornerTime: telemetry.cornerTime,
+      straightTime: telemetry.straightTime,
+      distanceKm: distance / 1000,
+      finished: racer.finishTime !== null,
+      retired: false,
+      aiLevel: racer.state.aiLevel,
+    };
+  }
+
+  private buildResultDriverMetrics(rows: readonly ResultRow[]): DriverMetrics[] {
+    const byId = new Map(this.getDriverMetrics().map((metrics) => [metrics.driver.id, metrics]));
+    const result: DriverMetrics[] = [];
+    for (const row of rows) {
+      const metrics = byId.get(row.driver.id);
+      if (!metrics) continue;
+      result.push({
+        ...metrics,
+        position: row.position,
+        lapsCompleted: row.lapsCompleted,
+        finished: row.status === 'finished',
+        retired: row.status === 'retired',
+      });
+    }
+    return result;
+  }
+
+  private buildQualifyingSummary(reason: FinishReason): RaceSummary {
+    const entries = [
+      {
+        driver: PLAYER_DRIVER,
+        isPlayer: true,
+        time: this.bestLap,
+        lapsCompleted: Math.min(this.lapsCompleted, this.laps),
+      },
+      ...this.aiRacers.map((racer) => ({
+        driver: racer.state.driver,
+        isPlayer: false,
+        time: racer.qualifyingTime,
+        lapsCompleted: Math.min(racer.lapsCompleted, this.laps),
+      })),
+    ];
+    entries.sort((a, b) => {
+      if (a.time === null && b.time === null) return 0;
+      if (a.time === null) return 1;
+      if (b.time === null) return -1;
+      return a.time - b.time;
+    });
+
+    const poleTime = entries[0]?.time ?? null;
+    const playerRetired = reason !== 'finished';
+    let playerPosition: number | null = null;
+    const rows: ResultRow[] = entries.map((entry, index) => {
+      const isRetired = entry.isPlayer && playerRetired;
+      const position = isRetired ? null : index + 1;
+      if (entry.isPlayer && !isRetired) playerPosition = position;
+      let gapText = 'NO TIME';
+      if (entry.time !== null) {
+        if (index === 0) gapText = 'POLE';
+        else if (poleTime !== null) gapText = formatGap(entry.time - poleTime, 3);
+      }
+      return {
+        position,
+        driver: entry.driver,
+        isPlayer: entry.isPlayer,
+        lapsCompleted: entry.lapsCompleted,
+        bestLap: entry.time,
+        totalTime: null,
+        timeText: '—',
+        gapText,
+        status: isRetired ? 'retired' : 'classified',
+        fastestLap: index === 0,
+      };
+    });
+
+    const poleEntry = entries[0];
+    const playerBestIndex = this.bestLap === null ? -1 : this.lapTimes.indexOf(this.bestLap);
+    const fastestLap =
+      poleEntry && poleEntry.time !== null
+        ? {
+            driver: poleEntry.driver,
+            time: poleEntry.time,
+            lapNumber: poleEntry.isPlayer && playerBestIndex >= 0 ? playerBestIndex + 1 : 0,
+            isPlayer: poleEntry.isPlayer,
+          }
+        : null;
+
+    let headline: RaceSummary['headline'] = 'CLASSIFIED';
+    if (playerRetired || playerPosition === null) headline = 'RETIRED';
+    else if (playerPosition === 1) headline = 'POLE';
+
+    return {
+      reason,
+      headline,
+      position: playerRetired ? null : playerPosition,
+      rows,
+      fastestLap,
+      stats: this.buildStats(),
+      driverMetrics: this.buildResultDriverMetrics(rows),
+      raceTime: this.raceTime,
+      totalLaps: this.laps,
+      trackId: this.config.trackId,
+      weather: this.weather,
+      difficulty: this.config.difficulty,
+      sessionKind: 'qualifying',
+      sessionLabel: this.sessionLabel,
+    };
+  }
+
   private buildSummary(reason: FinishReason): RaceSummary {
+    if (this.sessionKind === 'qualifying') return this.buildQualifyingSummary(reason);
     const entries = this.liveEntries();
     const active = entries.filter((entry) => !entry.retired).sort(RaceSession.compareEntries);
     const retired = entries.filter((entry) => entry.retired);
@@ -898,25 +1336,15 @@ export class RaceSession {
       position,
       rows,
       fastestLap: this.overallFastest ? { ...this.overallFastest } : null,
-      stats: {
-        bestLap: this.bestLap,
-        lastLap: this.lastLap,
-        topSpeedKmh: this.topSpeed * 3.6,
-        fuelRemaining: this.player.fuel,
-        fuelPct: this.fuelPct,
-        tyreWear: this.player.tyreWear,
-        tyreTemp: this.player.tyreTemp,
-        tyre: this.setup.tyre,
-        damage: this.player.damage,
-        lapsCompleted: Math.min(this.lapsCompleted, this.laps),
-        lapsLed: this.lapsLed,
-        gearbox: this.setup.gearbox,
-      },
+      stats: this.buildStats(),
+      driverMetrics: this.buildResultDriverMetrics(rows),
       raceTime: this.raceTime,
       totalLaps: this.laps,
       trackId: this.config.trackId,
       weather: this.weather,
       difficulty: this.config.difficulty,
+      sessionKind: this.sessionKind,
+      sessionLabel: this.sessionLabel,
     };
   }
 }

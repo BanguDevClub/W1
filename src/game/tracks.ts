@@ -1,6 +1,9 @@
 import { CatmullRomCurve3, Vector3 } from 'three';
 import type { TrackId } from './config';
 
+/** Curvature above this threshold (radius under 400 m) counts as a corner. */
+export const CORNER_CURVATURE_THRESHOLD = 1 / 400;
+
 export type AtmosphereMode = 'sunny' | 'rain';
 
 export interface AtmospherePalette {
@@ -572,6 +575,7 @@ export class TrackRuntime {
   readonly count: number;
   readonly ds: number;
   readonly samples: readonly TrackSample[];
+  readonly cornerMask: Uint8Array;
   readonly bounds: {
     minX: number;
     maxX: number;
@@ -660,6 +664,11 @@ export class TrackRuntime {
       });
     }
     this.samples = samples;
+    this.cornerMask = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const curvature = samples[i]?.curvature ?? 0;
+      this.cornerMask[i] = Math.abs(curvature) >= CORNER_CURVATURE_THRESHOLD ? 1 : 0;
+    }
 
     let minX = Number.POSITIVE_INFINITY;
     let maxX = Number.NEGATIVE_INFINITY;
@@ -719,6 +728,12 @@ export class TrackRuntime {
 
   wrapS(s: number): number {
     return wrap(s, this.length);
+  }
+
+  /** True when the track sample at distance s sits in a corner. */
+  isCornerAt(s: number): boolean {
+    const index = Math.floor(this.wrapS(s) / this.ds) % this.count;
+    return this.cornerMask[index] === 1;
   }
 
   sampleAt(s: number): TrackFrame {
@@ -883,7 +898,7 @@ export function getTrack(id: TrackId): TrackRuntime {
   return runtime;
 }
 
-export function buildGridSlots(track: TrackRuntime, carCount = 6): GridSlot[] {
+export function buildGridSlots(track: TrackRuntime, carCount = 20): GridSlot[] {
   const side = Math.min(2.15, Math.max(1.3, track.def.halfWidth - 2.5));
   const slots: GridSlot[] = [];
   for (let i = 0; i < carCount; i++) {

@@ -16,6 +16,7 @@ import { buildGridSlots, getTrack, TRACK_ORDER } from '../src/game/tracks';
 
 function makeRace(overrides: Partial<RaceConfig> = {}): RaceSession {
   return new RaceSession({
+    mode: 'standard',
     trackId: 'interlagos',
     difficulty: 'medium',
     weather: 'sunny',
@@ -125,15 +126,18 @@ describe('race session', () => {
     expect(pose.d).toBeCloseTo(race.player.d, 8);
   });
 
-  test('the grid has six cars and starts with the player in P4', () => {
+  test('the grid has twenty cars and starts with the player in P4', () => {
     const race = makeRace();
     const standings = race.getStandings();
-    expect(standings).toHaveLength(6);
-    expect(standings.map((row) => row.position)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(standings).toHaveLength(20);
+    expect(standings.map((row) => row.position)).toEqual(
+      Array.from({ length: 20 }, (_, index) => index + 1),
+    );
     expect(standings.filter((row) => row.isPlayer)).toHaveLength(1);
     expect(race.position).toBe(4);
+    expect(race.totalCars).toBe(20);
     expect(race.currentLap).toBe(1);
-    expect(race.aiRacers).toHaveLength(5);
+    expect(race.aiRacers).toHaveLength(19);
     expect(race.totalDistance).toBeCloseTo(race.track.length * race.laps, 6);
   });
 
@@ -301,7 +305,7 @@ describe('race session', () => {
     expect(summary.headline).toBe('VICTORY');
     expect(summary.position).toBe(1);
     expect(summary.reason).toBe('finished');
-    expect(summary.rows).toHaveLength(6);
+    expect(summary.rows).toHaveLength(20);
     expect(summary.rows[0]?.isPlayer).toBe(true);
     expect(summary.rows[0]?.position).toBe(1);
     expect(summary.rows[0]?.gapText).toBe('WINNER');
@@ -313,7 +317,24 @@ describe('race session', () => {
     expect(summary.stats.lapsCompleted).toBe(3);
     expect(summary.stats.bestLap).toBeCloseTo(race.lastLap ?? 0, 6);
     expect(summary.stats.gearbox).toBe('auto');
+    expect(summary.stats.averageSpeedKmh).toBeGreaterThan(0);
+    expect(summary.stats.bestSectors).toHaveLength(3);
+    expect(summary.stats.cornerTime + summary.stats.straightTime).toBeGreaterThan(0);
+    expect(summary.stats.lapTimes.length).toBeGreaterThan(0);
+    expect(summary.sessionKind).toBe('race');
+    expect(summary.sessionLabel).toBe('RACE');
     expect(summary.totalLaps).toBe(3);
+    expect(summary.driverMetrics).toHaveLength(20);
+    expect(summary.driverMetrics[0]?.position).toBe(1);
+    expect(summary.driverMetrics.some((metrics) => metrics.isPlayer)).toBe(true);
+    expect(
+      summary.driverMetrics.every(
+        (metrics) =>
+          Number.isFinite(metrics.averageSpeedKmh) &&
+          metrics.cornerTime >= 0 &&
+          metrics.straightTime >= 0,
+      ),
+    ).toBe(true);
   });
 
   test('an AI car that already finished is classified ahead of the player', () => {
@@ -435,19 +456,113 @@ describe('race session', () => {
     for (let i = 0; i < 120; i++) race.update(1 / 60);
 
     const standings = race.getStandings();
-    expect(standings).toHaveLength(6);
+    expect(standings).toHaveLength(20);
     expect(standings[0]?.position).toBe(1);
     expect(standings[0]?.gapText).toBe('LEADER');
     for (const row of standings.slice(1)) {
       expect(row.gapText.length).toBeGreaterThan(0);
     }
     expect(race.position).toBeGreaterThanOrEqual(1);
-    expect(race.position).toBeLessThanOrEqual(6);
+    expect(race.position).toBeLessThanOrEqual(20);
     expect(race.raceTime).toBeGreaterThan(1.9);
     expect(race.player.d).toBeLessThan(race.track.length);
     for (const racer of race.aiRacers) {
-      expect(racer.state.d).toBeGreaterThan(-60);
+      expect(racer.state.d).toBeGreaterThan(-200);
     }
+  });
+
+  test('race telemetry tracks average speed, corner/straight time and sectors', () => {
+    const race = makeRace({ trackId: 'interlagos', laps: 3 });
+    runCountdown(race);
+    race.setInput({ throttle: 1 });
+    for (let i = 0; i < 120; i++) race.update(1 / 60);
+
+    expect(race.averageSpeed).toBeGreaterThan(1);
+    expect(race.averageSpeed * 3.6).toBeLessThan(400);
+    expect(race.totalCornerTime + race.totalStraightTime).toBeCloseTo(race.raceTime, 5);
+    expect(race.totalCornerTime).toBeGreaterThanOrEqual(0);
+    expect(race.totalStraightTime).toBeGreaterThanOrEqual(0);
+    expect(race.lastSectors).toEqual([null, null, null]);
+
+    const L = race.track.length;
+    const placeAt = (d: number, targetTime: number) => {
+      const wrapped = ((d % L) + L) % L;
+      const frame = race.track.sampleAt(wrapped);
+      race.raceTime = targetTime - FIXED_STEP;
+      race.player.d = d;
+      race.player.s = frame.s;
+      race.player.sampleIndex = frame.index;
+      race.player.x = frame.x;
+      race.player.z = frame.z;
+      race.player.lat = 0;
+      race.player.yaw = Math.atan2(-frame.tx, -frame.tz);
+      race.player.vx = -Math.sin(race.player.yaw) * 30;
+      race.player.vz = -Math.cos(race.player.yaw) * 30;
+      race.player.speed = 30;
+      race.update(FIXED_STEP);
+    };
+
+    // Cross sector 1, sector 2 and the lap line in sequence.
+    race.raceTime = 20;
+    race.lapStartTime = 0;
+    placeAt(L / 3 - 0.05, 20);
+    expect(race.currentSector).toBe(1);
+    expect(race.currentSectors[0]).not.toBeNull();
+    placeAt((2 * L) / 3 - 0.05, 40);
+    expect(race.currentSector).toBe(2);
+    expect(race.currentSectors[1]).not.toBeNull();
+    placeAt(L - 0.05, 60);
+    expect(race.lapsCompleted).toBe(1);
+    expect(race.lastSectors.every((time) => time !== null)).toBe(true);
+    const sectorSum = race.lastSectors.reduce<number>((sum, time) => sum + (time ?? 0), 0);
+    expect(sectorSum).toBeCloseTo(race.lastLap ?? 0, 6);
+    expect(race.bestSectors).toEqual(race.lastSectors);
+  });
+
+  test('car and race metrics are recorded for all twenty drivers', () => {
+    const race = makeRace({ trackId: 'interlagos', laps: 3 });
+    runCountdown(race);
+    race.setInput({ throttle: 0.6 });
+    for (let i = 0; i < 240; i++) race.update(1 / 60);
+
+    const metrics = race.getDriverMetrics();
+    expect(metrics).toHaveLength(20);
+    expect(new Set(metrics.map((entry) => entry.driver.id)).size).toBe(20);
+    expect(metrics.map((entry) => entry.position)).toEqual(
+      Array.from({ length: 20 }, (_, index) => index + 1),
+    );
+    for (const entry of metrics) {
+      expect(Number.isFinite(entry.averageSpeedKmh)).toBe(true);
+      expect(entry.averageSpeedKmh).toBeGreaterThanOrEqual(0);
+      expect(entry.topSpeedKmh).toBeGreaterThan(0);
+      expect(entry.cornerTime).toBeGreaterThanOrEqual(0);
+      expect(entry.straightTime).toBeGreaterThanOrEqual(0);
+      expect(entry.cornerTime + entry.straightTime).toBeGreaterThan(0);
+      expect(entry.distanceKm).toBeGreaterThan(0);
+      expect(entry.bestSectors).toHaveLength(3);
+      expect(entry.lastSectors).toHaveLength(3);
+      expect(entry.lapTimes.every((time) => time > 0)).toBe(true);
+    }
+
+    const player = metrics.find((entry) => entry.isPlayer);
+    expect(player?.topSpeedKmh).toBeCloseTo(race.topSpeed * 3.6, 6);
+    expect(player?.bestSectors).toEqual(race.bestSectors);
+    expect(player?.cornerTime).toBeCloseTo(race.totalCornerTime, 6);
+    expect(player?.straightTime).toBeCloseTo(race.totalStraightTime, 6);
+
+    const rival = race.aiRacers[0];
+    if (!rival) return;
+    race.raceTime = 30;
+    rival.state.d = race.track.length / 3 + 0.05;
+    rival.lapsCompleted = 0;
+    rival.finishTime = null;
+    rival.state.finished = false;
+    race.update(FIXED_STEP);
+    const rivalMetrics = race
+      .getDriverMetrics()
+      .find((entry) => entry.driver.id === rival.state.driver.id);
+    expect(rivalMetrics?.bestSectors[0]).not.toBeNull();
+    expect(rivalMetrics?.bestSectors[0] ?? 0).toBeGreaterThan(0);
   });
 
   test('a fresh simulation rejects zero or invalid delta time without moving time', () => {

@@ -10,7 +10,9 @@ import {
   type GraphicsQuality,
   LAP_OPTIONS,
   type LapOption,
+  MODE_ORDER,
   type RaceConfig,
+  type RaceMode,
   resolveTyre,
   type TrackId,
   TYRES,
@@ -25,6 +27,7 @@ import { icons } from './icons';
 
 export interface MenuHandlers {
   onTrack: (id: TrackId) => void;
+  onMode: (mode: RaceMode) => void;
   onDifficulty: (difficulty: Difficulty) => void;
   onWeather: (weather: Weather) => void;
   onGearbox: (mode: GearboxMode) => void;
@@ -46,6 +49,18 @@ function setText(root: ParentNode, selector: string, text: string): void {
 }
 
 const DIFFICULTY_PIPS: Record<Difficulty, number> = { baby: 1, easy: 2, medium: 3, hard: 4 };
+const MODE_COPY: Record<RaceMode, { label: string; small: string; hint: string }> = {
+  standard: {
+    label: 'Single Race',
+    small: '3 / 5 / 8 laps',
+    hint: 'One standalone race at your chosen distance.',
+  },
+  'grand-prix': {
+    label: 'Grand Prix',
+    small: 'Q3 · S5 · F10',
+    hint: 'Three practice laps set the grid, then a 5-lap sprint and a 10-lap feature.',
+  },
+};
 const GRAPHICS_TAGS: Record<GraphicsQuality, string> = {
   low: 'FAST',
   medium: 'BALANCED',
@@ -89,6 +104,17 @@ export class MenuView {
             <span>${track.def.city}</span>
           </span>
           <span class="track-card-index">0${TRACK_ORDER.indexOf(id) + 1}</span>
+        </button>
+      `;
+    }).join('');
+
+    const modeOptions = requireEl(this.root, '#mode-options');
+    modeOptions.innerHTML = MODE_ORDER.map((id) => {
+      const copy = MODE_COPY[id];
+      return /* html */ `
+        <button class="opt-btn opt-mode" type="button" data-mode="${id}" aria-pressed="false">
+          <b>${copy.label}</b>
+          <small>${copy.small}</small>
         </button>
       `;
     }).join('');
@@ -186,6 +212,7 @@ export class MenuView {
       });
     };
 
+    bindGroup('#mode-options', 'mode', (value) => this.handlers.onMode(value as RaceMode));
     bindGroup('#difficulty-options', 'difficulty', (value) =>
       this.handlers.onDifficulty(value as Difficulty),
     );
@@ -209,12 +236,16 @@ export class MenuView {
 
   update(config: RaceConfig): void {
     const track = getTrack(config.trackId);
+    const isGrandPrix = config.mode === 'grand-prix';
     this.setActiveGroup('#track-options', 'track', config.trackId);
+    this.setActiveGroup('#mode-options', 'mode', config.mode);
     this.setActiveGroup('#difficulty-options', 'difficulty', config.difficulty);
     this.setActiveGroup('#weather-options', 'weather', config.weather);
     this.setActiveGroup('#gearbox-options', 'gearbox', config.gearbox);
     this.setActiveGroup('#laps-options', 'laps', String(config.laps));
     this.setActiveGroup('#graphics-options', 'graphics', config.graphics);
+    this.root.querySelector<HTMLElement>('#laps-block')?.classList.toggle('is-hidden', isGrandPrix);
+    this.root.querySelector<HTMLElement>('#gp-plan')?.classList.toggle('is-hidden', !isGrandPrix);
 
     const effectiveTyre = resolveTyre(config.weather, config.tyre);
     this.setActiveGroup('#tyre-options', 'tyre', config.tyre === 'wet' ? 'medium' : config.tyre);
@@ -237,23 +268,32 @@ export class MenuView {
     setText(this.root, '#hero-tagline', track.def.tagline);
     setText(this.root, '#hero-length', `${(track.length / 1000).toFixed(3)} km`);
     setText(this.root, '#hero-turns', String(track.def.turns));
-    setText(this.root, '#hero-laps', String(config.laps));
+    setText(this.root, '#hero-laps', isGrandPrix ? '3+5+10' : String(config.laps));
     setText(this.root, '#hero-grip', `${Math.round(WEATHER_GRIP[config.weather] * 100)}%`);
 
     const difficulty = DIFFICULTIES[config.difficulty];
+    setText(this.root, '#mode-hint', MODE_COPY[config.mode].hint);
     setText(this.root, '#difficulty-hint', difficulty.description);
     setText(this.root, '#graphics-hint', GRAPHICS_PRESETS[config.graphics].description);
     setText(this.root, '#tyre-note', isRain ? 'FULL WET MANDATORY' : 'DRY COMPOUND');
 
     const tyreLabel = TYRES[effectiveTyre].label;
-    const summary = `${track.def.shortName} · ${difficulty.label} · ${WEATHER_LABELS[config.weather]} · ${
-      config.gearbox === 'auto' ? 'Auto' : 'Manual'
-    } · ${tyreLabel} · ${config.laps} laps`;
+    const distance = isGrandPrix ? 'Q3 · Sprint 5 · Feature 10' : `${config.laps} laps`;
+    const summary = `${track.def.shortName} · ${isGrandPrix ? 'Grand Prix' : 'Single Race'} · ${
+      difficulty.label
+    } · ${WEATHER_LABELS[config.weather]} · ${config.gearbox === 'auto' ? 'Auto' : 'Manual'} · ${tyreLabel} · ${distance}`;
     setText(this.root, '#setup-summary', summary);
     setText(
       this.root,
+      '#start-race .start-label b',
+      isGrandPrix ? 'START GRAND PRIX' : 'START RACE',
+    );
+    setText(
+      this.root,
       '#start-race .start-label small',
-      `GRID P4 · ${difficulty.label.toUpperCase()} AI · ${config.laps} LAPS`,
+      isGrandPrix
+        ? `GRID P4 · 20 CARS · GRAND PRIX WEEKEND`
+        : `GRID P4 · ${difficulty.label.toUpperCase()} AI · ${config.laps} LAPS`,
     );
   }
 
