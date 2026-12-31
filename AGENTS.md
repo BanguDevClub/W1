@@ -28,13 +28,15 @@ All commands delegate to typed scripts in `scripts/`. Add new scripts there and 
 ## Repository map
 
 - `src/main.ts` — boot, screen state machine (`menu → countdown → racing ⇄ paused → results`), keyboard/pointer wiring, frame loop, results/pause rendering.
-- `src/settings.ts` — `localStorage` preferences (`w1.preferences.v1`), sanitized by `sanitizeConfig`.
+- `src/settings.ts` — `localStorage` preferences (`w1.preferences.v1`), sanitized by `sanitizeConfig`; also stores tilt steering enable/invert flags.
 - `src/styles.css` — complete visual system: glass panels, menus, HUD, start lights, overlays, responsive breakpoints, reduced-motion rules.
 - `src/ui/shell.ts` — static markup for topbar, menu, HUD, pause and results overlays.
 - `src/ui/menu.ts` — setup cards/options, hero stats and hints; emits config changes.
 - `src/ui/hud.ts` — live HUD updates, timing tower, minimap, systems, toasts, lights overlay.
+- `src/ui/mobileControls.ts` — touch driving controls (multi-touch holds and taps), sensor availability probe, permission request, tilt steering UI, pause sensor settings; emits input merged in `main.ts`.
 - `src/ui/telemetryDashboard.ts` / `telemetryModel.ts` — all-driver telemetry dashboard, filters, charts and sorting helpers.
 - `src/game/config.ts` — source of truth for types, modes, 20 drivers, difficulty presets, per-car AI levels, tyres, graphics presets, defaults and config sanitization.
+- `src/game/steering.ts` — pure tilt-steering helpers: screen-angle axis/sign mapping, neutral calibration, seven-level quantization with deadzone and hysteresis, level-to-steer mapping.
 - `src/game/tracks.ts` — circuit points, spline sampling (`sampleAt`), left-normal convention, bounds, themes, minimap projection, grid slots, integrity checks.
 - `src/game/vehicle.ts` — player vehicle physics (`stepVehicle`), grip, gearbox, fuel, tyres, damage, recovery.
 - `src/game/ai.ts` — curvature speed profile and rival driver step.
@@ -48,12 +50,12 @@ All commands delegate to typed scripts in `scripts/`. Add new scripts there and 
 - `src/game/textures.ts` — cached procedural canvas textures.
 - `src/game/carModel.ts` — shared-geometry procedural F1 car and liveries.
 - `src/game/effects.ts` / `audio.ts` — particle shaders and synthesized Web Audio.
-- `tests/` — Bun tests for config, tracks, format, vehicle and race logic.
+- `tests/` — Bun tests for config, tracks, format, steering, vehicle, race, telemetry and weekend logic.
 - `scripts/` — project automation (`_shared.ts` contains shared logging/run helpers).
 
 ## Invariants and conventions
 
-- **Simulation stays pure.** `config.ts`, `tracks.ts`, `format.ts`, `vehicle.ts`, `ai.ts`, `race.ts` and `weekend.ts` must not import DOM APIs. They run under `bun test` with no browser.
+- **Simulation stays pure.** `config.ts`, `tracks.ts`, `format.ts`, `steering.ts`, `vehicle.ts`, `ai.ts`, `race.ts` and `weekend.ts` must not import DOM APIs. They run under `bun test` with no browser.
 - **Fixed simulation step.** `RaceSession` advances at 120 Hz with an accumulator and bounded catch-up. Never make physics depend on render frame time.
 - **Determinism.** `RaceSession` and `GrandPrixWeekend` use seeded `mulberry32` RNG streams. Tests rely on fixed seeds; do not introduce `Math.random()` or wall-clock time into simulation modules.
 - **Grand Prix weekends.** Each stage is a normal `RaceSession` with a `laps` override, optional starting `gridOrder` and a session kind. Qualifying classifies all 20 cars by best lap; later grids come directly from the previous stage's classification rows.
@@ -67,6 +69,7 @@ All commands delegate to typed scripts in `scripts/`. Add new scripts there and 
 - **Dispose GPU resources on scene rebuilds.** `GameWorld.loadScene()` rebuilds track/scenery when circuit, weather or graphics change. Use the existing `disposeGroup`/`disposeScenery` paths and shared materials instead of leaking geometries or render targets.
 - **No debug globals in commits.** Remove any temporary `window.__W1*` handles or debug logs used during browser QA.
 - **Config validation.** New config fields must be optional-safe in `sanitizeConfig` and validated against local storage values.
+- **Mobile landscape and tilt steering.** Touch layout is gated by `#app.is-touch` in landscape; touch controls live in `#touch-controls` and only show on countdown/racing. Sensor detection probes `deviceorientation` events (requesting iOS permission on Start), and `steering.ts` stays DOM-free. Positive steer is left, so tilt levels map `+3` left to `-3` right. Touch/tilt input must keep merging through `currentInput()` with keyboard taking precedence.
 - **UI markup hygiene.** Use `textContent`/safe DOM APIs for user- or data-driven strings where practical; interpolate only trusted static config into the existing small HTML templates. Keep buttons as real `<button type="button">` elements with `aria-pressed` for option groups and keyboard focus styles intact.
 - **Formatting is enforced.** Biome uses single quotes, semicolons, trailing commas, 2-space indent and line width 100. Imports are organized automatically. Avoid `any` (lint error).
 - **TypeScript is strict.** `noUncheckedIndexedAccess`, `verbatimModuleSyntax` (use `import type`), `noImplicitOverride`, `allowImportingTsExtensions` (relative imports include `.ts`). Scripts may rely on Bun globals (`@types/bun`).
@@ -75,6 +78,12 @@ All commands delegate to typed scripts in `scripts/`. Add new scripts there and 
 
 - Simulation/helper changes: add or update a test in `tests/` when behaviour intentionally changes. Tests must be deterministic (fixed seeds), isolated and meaningful — assert observable mechanics/outputs, not implementation trivialities.
 - Rendering/UI changes: run `bun run typecheck` and `bun run lint`, then verify the affected screen in a real browser (`bun run dev` or after `bun run build && bun run start`). Check the browser console for errors.
+- Browser QA checklist for mobile landscape/touch changes (emulate touch + landscape):
+  1. Menu fits phone landscape (e.g. 844×390, 667×375) and tablet landscape (1024×768) with internal setup scroll, visible Start button, footer input-mode status and no horizontal overflow.
+  2. During countdown/racing, steering/throttle/brake/handbrake/aux controls do not overlap the centered speed cluster, minimap or HUD top bar; multi-touch holds set and clear `aria-pressed`/`.is-pressed`; manual gearbox reveals shift buttons.
+  3. With synthetic `deviceorientation` events, the probe reaches ready, shows the seven-segment tilt gauge, quantizes left/right tilt into levels (with hysteresis), and exposes recenter/toggle/invert in the pause overlay. Without sensor events, it falls back to touch steering.
+  4. Pause, results and telemetry overlays fit or scroll cleanly on phone/tablet landscape; portrait touch shows the rotate prompt.
+  5. Verify desktop layout and keyboard input remain unaffected.
 - Browser QA checklist for gameplay/UI changes:
   1. Menu: circuit/mode/difficulty/weather/gearbox/laps/tyre/graphics options update hero stats, tyre lock and hints; Grand Prix mode swaps race distance for the Q3/sprint/feature plan; menu fits 1440×900; mobile widths scroll properly.
   2. Start race: countdown lights match 2D overlay and 3D gantry; `LIGHTS OUT` banner appears; HUD populates.

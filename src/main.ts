@@ -30,6 +30,7 @@ import { loadPreferences, type Preferences, savePreferences } from './settings';
 import { HudView } from './ui/hud';
 import { icons } from './ui/icons';
 import { MenuView } from './ui/menu';
+import { isTouchDevice, MobileControls } from './ui/mobileControls';
 import { buildShellHtml } from './ui/shell';
 import { TelemetryDashboard } from './ui/telemetryDashboard';
 
@@ -42,6 +43,8 @@ function requireAppRoot(): HTMLElement {
 }
 
 const app = requireAppRoot();
+const touchDevice = isTouchDevice();
+app.classList.toggle('is-touch', touchDevice);
 
 const prefs: Preferences = loadPreferences();
 let config: RaceConfig = { ...prefs.config };
@@ -50,6 +53,7 @@ let race: RaceSession | null = null;
 let weekend: GrandPrixWeekend | null = null;
 let menu: MenuView | null = null;
 let hud: HudView | null = null;
+let mobile: MobileControls | null = null;
 let telemetry: TelemetryDashboard | null = null;
 let audio: AudioEngine | null = null;
 let screen: Screen = 'menu';
@@ -133,7 +137,10 @@ function setScreen(next: Screen): void {
     else hud.show();
   }
   if (telemetry?.isOpen && next !== 'paused' && next !== 'results') telemetry.close();
-  if (next === 'menu' || next === 'paused' || next === 'results') keys.clear();
+  if (next === 'menu' || next === 'paused' || next === 'results') {
+    keys.clear();
+    mobile?.reset();
+  }
 }
 
 function updateConfig(patch: Partial<RaceConfig>, rebuildScene: boolean): void {
@@ -154,6 +161,8 @@ function updateConfig(patch: Partial<RaceConfig>, rebuildScene: boolean): void {
 function beginSession(raceSession: RaceSession): void {
   if (!world || !audio) return;
   race = raceSession;
+  mobile?.reset();
+  mobile?.setManual(raceSession.gearbox === 'manual');
   hideResults();
   audio.unlock();
   audio.setMuted(prefs.muted);
@@ -167,6 +176,7 @@ function beginSession(raceSession: RaceSession): void {
 }
 
 function startNewRace(): void {
+  void mobile?.requestSensorPermission();
   const seed = randomSeed();
   if (config.mode === 'grand-prix') {
     weekend = new GrandPrixWeekend({ ...config, seed });
@@ -472,15 +482,16 @@ function showResults(raceSession: RaceSession): void {
 // ---------------------------------------------------------------------------
 
 function currentInput(): { throttle: number; brake: number; steer: number; handbrake: boolean } {
-  const throttle = keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0;
-  const brake = keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0;
-  const left = keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0;
-  const right = keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0;
+  const touch = mobile?.getInput();
+  const keyThrottle = keys.has('KeyW') || keys.has('ArrowUp');
+  const keyBrake = keys.has('KeyS') || keys.has('ArrowDown');
+  const keyLeft = keys.has('KeyA') || keys.has('ArrowLeft');
+  const keyRight = keys.has('KeyD') || keys.has('ArrowRight');
   return {
-    throttle,
-    brake,
-    steer: left - right,
-    handbrake: keys.has('Space'),
+    throttle: keyThrottle || (touch?.throttle ?? 0) > 0 ? 1 : 0,
+    brake: keyBrake || (touch?.brake ?? 0) > 0 ? 1 : 0,
+    steer: keyLeft || keyRight ? (keyLeft ? 1 : 0) - (keyRight ? 1 : 0) : (touch?.steer ?? 0),
+    handbrake: keys.has('Space') || touch?.handbrake === true,
   };
 }
 
@@ -549,6 +560,23 @@ function handleRecover(): void {
   }
 }
 
+function cycleCamera(): void {
+  const label = world?.cycleCamera() ?? 'CHASE';
+  hud?.pushToast({
+    title: `CAMERA · ${label}`,
+    subtitle:
+      label === 'T-CAM'
+        ? 'Onboard the airbox'
+        : label === 'CLOSE'
+          ? 'Tight behind the rear wing'
+          : 'Broadcast chase',
+    tone: 'info',
+    duration: 1400,
+    key: 'camera',
+    cooldown: 350,
+  });
+}
+
 function onKeyDown(event: KeyboardEvent): void {
   const code = event.code;
   if (telemetry?.isOpen) {
@@ -597,22 +625,7 @@ function onKeyDown(event: KeyboardEvent): void {
   if (!event.repeat && screen === 'racing' && race) {
     if (code === 'KeyE') race.requestShift('up');
     if (code === 'KeyQ') race.requestShift('down');
-    if (code === 'KeyC') {
-      const label = world?.cycleCamera() ?? 'CHASE';
-      hud?.pushToast({
-        title: `CAMERA · ${label}`,
-        subtitle:
-          label === 'T-CAM'
-            ? 'Onboard the airbox'
-            : label === 'CLOSE'
-              ? 'Tight behind the rear wing'
-              : 'Broadcast chase',
-        tone: 'info',
-        duration: 1400,
-        key: 'camera',
-        cooldown: 350,
-      });
-    }
+    if (code === 'KeyC') cycleCamera();
     if (code === 'KeyR') handleRecover();
   }
 
@@ -756,6 +769,25 @@ async function boot(): Promise<void> {
   });
 
   hud = new HudView(byId('hud'), byId('toast-stack'));
+  mobile = new MobileControls(byId('touch-controls'), {
+    tiltSteering: prefs.tiltSteering,
+    tiltInvert: prefs.tiltInvert,
+    onTiltPreferences: (tiltSteering, tiltInvert) => {
+      prefs.tiltSteering = tiltSteering;
+      prefs.tiltInvert = tiltInvert;
+      savePreferences(prefs);
+    },
+    onShiftUp: () => {
+      if (race && screen === 'racing') race.requestShift('up');
+    },
+    onShiftDown: () => {
+      if (race && screen === 'racing') race.requestShift('down');
+    },
+    onCamera: () => {
+      if (race && screen === 'racing') cycleCamera();
+    },
+    onRecover: handleRecover,
+  });
 
   byId('sound-toggle').addEventListener('click', toggleMute);
   byId('hud-sound-btn').addEventListener('click', toggleMute);
@@ -772,11 +804,13 @@ async function boot(): Promise<void> {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', () => {
     keys.clear();
+    mobile?.reset();
     if (screen === 'racing' || screen === 'countdown') pauseRace();
   });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       keys.clear();
+      mobile?.reset();
       if (screen === 'racing' || screen === 'countdown') pauseRace();
     }
   });

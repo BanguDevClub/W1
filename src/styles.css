@@ -4215,6 +4215,1409 @@ kbd {
   }
 }
 
+/* --------------------------------------------------------------------------
+   Mobile landscape, touch controls & sensor steering
+   -------------------------------------------------------------------------- */
+
+.hero-touch-hint {
+  display: none;
+  flex-wrap: wrap;
+  gap: 5px 16px;
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink-dim);
+  text-transform: uppercase;
+}
+
+.hero-touch-hint span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hero-touch-hint b {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(255, 59, 47, 0.18);
+  color: var(--red);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.setup-input-mode {
+  display: none;
+  align-items: center;
+  flex-shrink: 0;
+  height: 20px;
+  padding: 0 6px;
+  border: 1px solid rgba(255, 200, 74, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 200, 74, 0.08);
+  color: var(--amber);
+  font-family: var(--font-display);
+  font-size: 8.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.pause-sensor {
+  display: none;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pause-sensor .mini-label {
+  margin-top: 0;
+}
+
+.pause-sensor-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sensor-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 9px;
+  background: rgba(244, 241, 233, 0.055);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.sensor-btn[aria-pressed="true"] {
+  border-color: rgba(255, 200, 74, 0.55);
+  background: rgba(255, 200, 74, 0.16);
+  color: var(--amber);
+}
+
+.sensor-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.pause-sensor-note {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.touch-controls {
+  position: absolute;
+  inset: 0;
+  z-index: 18;
+  display: none;
+  pointer-events: none;
+  font-family: var(--font-display);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-steer-cluster {
+  position: absolute;
+  left: max(10px, env(safe-area-inset-left));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: clamp(150px, 22vw, 204px);
+  pointer-events: none;
+}
+
+.touch-steer-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.touch-tilt-enable,
+.touch-drive-btn,
+.touch-aux-btn,
+.touch-tilt-actions button {
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.touch-tilt-enable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 32px;
+  border: 1px solid rgba(255, 200, 74, 0.4);
+  border-radius: 10px;
+  background: rgba(10, 13, 17, 0.76);
+  color: var(--amber);
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  backdrop-filter: blur(14px);
+}
+
+.touch-tilt-enable small {
+  color: var(--ink-dim);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.touch-tilt-enable:active {
+  background: rgba(255, 200, 74, 0.18);
+}
+
+.touch-drive-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  height: clamp(64px, 20dvh, 88px);
+  border: 1px solid rgba(244, 241, 233, 0.2);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(17, 21, 27, 0.78), rgba(8, 10, 14, 0.88));
+  color: var(--ink);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(14px);
+  transition:
+    background 0.08s ease,
+    border-color 0.08s ease,
+    color 0.08s ease,
+    transform 0.08s ease;
+}
+
+.touch-drive-btn small {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--ink-dim);
+}
+
+.touch-drive-btn.is-pressed {
+  border-color: rgba(244, 241, 233, 0.5);
+  background: linear-gradient(180deg, rgba(244, 241, 233, 0.24), rgba(244, 241, 233, 0.12));
+  transform: scale(0.97);
+}
+
+.touch-steer-btn.is-pressed {
+  border-color: var(--amber);
+  background: linear-gradient(180deg, rgba(255, 200, 74, 0.24), rgba(255, 200, 74, 0.1));
+  color: var(--amber);
+  box-shadow: 0 0 24px rgba(255, 200, 74, 0.22);
+}
+
+.touch-tilt-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid rgba(244, 241, 233, 0.16);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(13, 16, 21, 0.84), rgba(8, 10, 13, 0.9));
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.3);
+  backdrop-filter: blur(14px);
+  pointer-events: auto;
+}
+
+.touch-controls:not(.is-tilt) .touch-tilt-panel {
+  display: none;
+}
+
+.touch-controls.is-tilt .touch-steer-row {
+  display: none;
+}
+
+.touch-tilt-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.touch-tilt-head b {
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.touch-tilt-gauge {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  height: 12px;
+  padding: 3px 4px;
+  border-radius: 999px;
+  background: rgba(4, 6, 9, 0.55);
+}
+
+.touch-tilt-gauge i {
+  display: block;
+  height: 6px;
+  border-radius: 2px;
+  background: rgba(244, 241, 233, 0.14);
+  transition:
+    background 0.06s linear,
+    box-shadow 0.06s linear;
+}
+
+.touch-tilt-gauge i.is-center {
+  background: rgba(255, 200, 74, 0.55);
+}
+
+.touch-tilt-gauge i.is-on {
+  background: var(--red);
+  box-shadow: 0 0 8px rgba(255, 59, 47, 0.65);
+}
+
+.touch-tilt-gauge i.is-center.is-on {
+  background: var(--amber);
+  box-shadow: 0 0 8px rgba(255, 200, 74, 0.55);
+}
+
+.touch-tilt-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.touch-tilt-actions button {
+  height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: rgba(244, 241, 233, 0.06);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.touch-tilt-actions button:active {
+  background: rgba(244, 241, 233, 0.16);
+}
+
+.touch-pedals {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 0.85fr 1.15fr;
+  gap: 8px;
+  width: clamp(150px, 22vw, 204px);
+  pointer-events: none;
+}
+
+.touch-pedal {
+  height: clamp(74px, 23dvh, 100px);
+  border-radius: 18px;
+}
+
+.touch-pedal b {
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.touch-pedal small {
+  font-size: 8.5px;
+  letter-spacing: 0.14em;
+}
+
+.touch-throttle.is-pressed {
+  border-color: var(--green);
+  background: linear-gradient(180deg, rgba(57, 229, 140, 0.3), rgba(57, 229, 140, 0.12));
+  color: #eafff3;
+  box-shadow: 0 0 26px rgba(57, 229, 140, 0.25);
+}
+
+.touch-brake.is-pressed {
+  border-color: var(--red);
+  background: linear-gradient(180deg, rgba(255, 59, 47, 0.32), rgba(255, 59, 47, 0.12));
+  color: #fff;
+  box-shadow: 0 0 26px rgba(255, 59, 47, 0.28);
+}
+
+.touch-aux {
+  position: absolute;
+  right: max(10px, env(safe-area-inset-right));
+  bottom: calc(max(10px, env(safe-area-inset-bottom)) + clamp(74px, 23dvh, 100px) + 8px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.touch-aux-btn {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid rgba(244, 241, 233, 0.16);
+  border-radius: 11px;
+  background: rgba(10, 13, 17, 0.76);
+  color: var(--ink-dim);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  backdrop-filter: blur(12px);
+}
+
+.touch-aux-btn.is-pressed {
+  border-color: var(--line-strong);
+  background: rgba(244, 241, 233, 0.16);
+  color: var(--ink);
+}
+
+.touch-shift-btn {
+  display: none;
+  color: var(--amber);
+  font-size: 18px;
+}
+
+.touch-controls.is-manual .touch-shift-btn {
+  display: grid;
+}
+
+.rotate-hint {
+  position: absolute;
+  inset: 0;
+  z-index: 95;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  background:
+    radial-gradient(80% 70% at 50% 38%, rgba(255, 59, 47, 0.16), transparent 65%),
+    rgba(7, 9, 12, 0.97);
+  text-align: center;
+}
+
+.rotate-glyph {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 6px;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: rgba(244, 241, 233, 0.05);
+  color: var(--amber);
+}
+
+.rotate-hint .eyebrow {
+  justify-content: center;
+  margin: 0;
+}
+
+.rotate-hint b {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.rotate-hint small {
+  max-width: 30ch;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-dim);
+}
+
+@media (orientation: portrait) {
+  #app.is-touch .rotate-hint {
+    display: flex;
+  }
+
+  #app.is-touch .touch-controls {
+    display: none !important;
+  }
+}
+
+@media (orientation: landscape) {
+  #app.is-touch .menu button,
+  #app.is-touch .overlay button {
+    touch-action: manipulation;
+  }
+
+  #app.is-touch[data-screen="countdown"] .touch-controls,
+  #app.is-touch[data-screen="racing"] .touch-controls {
+    display: block;
+  }
+
+  #app.is-touch .hero-touch-hint {
+    display: flex;
+  }
+
+  #app.is-touch .setup-input-mode {
+    display: inline-flex;
+  }
+
+  #app.is-touch .hero-controls,
+  #app.is-touch .enter-hint {
+    display: none;
+  }
+
+  /* Top bar & menu -------------------------------------------------------- */
+
+  #app.is-touch .topbar {
+    height: 52px;
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+  }
+
+  #app.is-touch .brand-mark {
+    font-size: 30px;
+  }
+
+  #app.is-touch .brand-copy small {
+    font-size: 8px;
+  }
+
+  #app.is-touch .topbar-season {
+    display: none;
+  }
+
+  #app.is-touch .menu {
+    display: grid;
+    grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+    gap: clamp(10px, 2.2vw, 26px);
+    align-items: stretch;
+    padding: calc(env(safe-area-inset-top, 0px) + 56px) max(12px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    overflow: hidden;
+  }
+
+  #app.is-touch .hero {
+    gap: 10px;
+    min-height: 0;
+    padding: 4px 0 4px 4px;
+    overflow: hidden;
+  }
+
+  #app.is-touch .hero-top {
+    min-height: 0;
+  }
+
+  #app.is-touch .eyebrow {
+    gap: 6px;
+    margin-bottom: 7px;
+    font-size: 9.5px;
+    letter-spacing: 0.16em;
+  }
+
+  #app.is-touch .eyebrow-chip {
+    padding: 3px 6px 2px;
+    font-size: 8.5px;
+  }
+
+  #app.is-touch .hero-title {
+    margin-bottom: 8px;
+    font-size: clamp(38px, 10.5dvh, 92px);
+    line-height: 0.83;
+  }
+
+  #app.is-touch .hero-copy {
+    max-width: 46ch;
+    font-size: clamp(11px, 1.6dvh, 14px);
+    line-height: 1.48;
+  }
+
+  #app.is-touch .hero-bottom {
+    gap: 8px;
+  }
+
+  #app.is-touch .hero-track-block {
+    gap: 4px 12px;
+  }
+
+  #app.is-touch .hero-country {
+    height: 26px;
+    padding: 0 7px;
+    font-size: 10.5px;
+  }
+
+  #app.is-touch .hero-track-id b {
+    font-size: 18px;
+  }
+
+  #app.is-touch .hero-track-id small {
+    font-size: 9.5px;
+  }
+
+  #app.is-touch .hero-tagline {
+    font-size: 11.5px;
+  }
+
+  #app.is-touch .hero-stats {
+    max-width: none;
+  }
+
+  #app.is-touch .hero-stats > div {
+    gap: 2px;
+    padding: 6px 8px 6px 0;
+  }
+
+  #app.is-touch .hero-stats > div:not(:first-child) {
+    padding-left: 8px;
+  }
+
+  #app.is-touch .hero-stats small {
+    font-size: 8.5px;
+    letter-spacing: 0.1em;
+  }
+
+  #app.is-touch .hero-stats b {
+    font-size: clamp(13px, 2.8dvh, 21px);
+    white-space: nowrap;
+  }
+
+  #app.is-touch .hero-touch-hint {
+    font-size: 10px;
+  }
+
+  #app.is-touch .setup-panel {
+    max-height: 100%;
+    margin-bottom: 0;
+    border-radius: 15px;
+  }
+
+  #app.is-touch .setup-head {
+    padding: 8px 12px 7px;
+  }
+
+  #app.is-touch .setup-title {
+    font-size: 15px;
+  }
+
+  #app.is-touch .setup-head small {
+    font-size: 9px;
+  }
+
+  #app.is-touch .setup-head-badge {
+    display: none;
+  }
+
+  #app.is-touch .setup-scroll {
+    overflow-x: hidden;
+    overflow-y: auto;
+    padding: 2px 12px;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  #app.is-touch .setup-section {
+    padding: 6px 0;
+  }
+
+  #app.is-touch .section-label {
+    gap: 6px;
+    margin-bottom: 4px;
+    font-size: 10.5px;
+  }
+
+  #app.is-touch .section-label > span {
+    font-size: 9.5px;
+  }
+
+  #app.is-touch .section-label > small {
+    font-size: 8.5px;
+  }
+
+  #app.is-touch .mini-label {
+    margin: 5px 0 3px;
+    font-size: 9px;
+  }
+
+  #app.is-touch .section-hint {
+    min-height: 0;
+    margin-top: 3px;
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+
+  #app.is-touch .split-grid {
+    grid-template-columns: 1fr 1.15fr;
+    gap: 8px;
+  }
+
+  #app.is-touch .track-grid {
+    gap: 6px;
+  }
+
+  #app.is-touch .track-card {
+    gap: 3px;
+    padding: 5px;
+    border-radius: 10px;
+  }
+
+  #app.is-touch .track-card-map {
+    height: clamp(24px, 7dvh, 40px);
+    padding: 3px;
+  }
+
+  #app.is-touch .track-card-copy b {
+    font-size: 14px;
+  }
+
+  #app.is-touch .track-card-copy small {
+    font-size: 8px;
+  }
+
+  #app.is-touch .track-card-copy > span {
+    font-size: 8.5px;
+  }
+
+  #app.is-touch .seg-grid {
+    gap: 5px;
+  }
+
+  #app.is-touch .opt-btn {
+    min-height: 44px;
+    padding: 6px 8px;
+  }
+
+  #app.is-touch .opt-btn b {
+    font-size: 14px;
+  }
+
+  #app.is-touch .opt-btn small {
+    font-size: 8.5px;
+  }
+
+  #app.is-touch .opt-btn.opt-compact {
+    min-height: 40px;
+    padding: 5px 4px;
+  }
+
+  #app.is-touch .opt-difficulty {
+    min-height: 48px;
+  }
+
+  #app.is-touch .opt-difficulty b {
+    font-size: 14px;
+  }
+
+  #app.is-touch .opt-difficulty small {
+    font-size: 8.5px;
+  }
+
+  #app.is-touch .pips {
+    height: 3px;
+  }
+
+  #app.is-touch .pips i {
+    width: 7px;
+    height: 2px;
+  }
+
+  #app.is-touch .opt-weather {
+    gap: 6px;
+    min-height: 42px;
+    padding: 5px 7px;
+  }
+
+  #app.is-touch .opt-weather .opt-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  #app.is-touch .opt-tyre {
+    min-height: 40px;
+    padding: 5px 7px;
+  }
+
+  #app.is-touch .opt-tyre b {
+    font-size: 13px;
+  }
+
+  #app.is-touch .gp-plan {
+    min-height: 0;
+  }
+
+  #app.is-touch .gp-steps span {
+    padding: 4px 5px;
+  }
+
+  #app.is-touch .gp-steps b {
+    font-size: 13px;
+  }
+
+  #app.is-touch .gp-steps small {
+    font-size: 8px;
+  }
+
+  #app.is-touch .tyre-lock {
+    gap: 8px;
+    padding: 6px 8px;
+  }
+
+  #app.is-touch .tyre-lock b {
+    font-size: 13px;
+  }
+
+  #app.is-touch .tyre-lock small {
+    font-size: 9px;
+  }
+
+  #app.is-touch .setup-footer {
+    gap: 5px;
+    padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+  }
+
+  #app.is-touch .start-btn {
+    padding: 7px 10px 7px 13px;
+    border-radius: 10px;
+  }
+
+  #app.is-touch .start-label small {
+    font-size: 8.5px;
+    letter-spacing: 0.12em;
+  }
+
+  #app.is-touch .start-label b {
+    font-size: clamp(20px, 4.8dvh, 25px);
+  }
+
+  #app.is-touch .start-arrow {
+    width: 30px;
+    height: 30px;
+  }
+
+  #app.is-touch .setup-footnote {
+    gap: 6px;
+    font-size: 9px;
+  }
+
+  /* HUD ------------------------------------------------------------------ */
+
+  #app.is-touch .hud-top {
+    top: max(8px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+
+  #app.is-touch .hud-session {
+    min-width: 0;
+    gap: 10px;
+    padding: 7px 11px;
+    border-radius: 11px;
+  }
+
+  #app.is-touch .hud-session small {
+    margin-bottom: 1px;
+    font-size: 8px;
+  }
+
+  #app.is-touch #hud-pos {
+    font-size: 30px;
+  }
+
+  #app.is-touch .hud-pos-block span {
+    font-size: 11px;
+  }
+
+  #app.is-touch #hud-lap {
+    font-size: 18px;
+  }
+
+  #app.is-touch #hud-time {
+    font-size: 12px;
+  }
+
+  #app.is-touch .hud-top-center,
+  #app.is-touch .hud-weather,
+  #app.is-touch .hud-left,
+  #app.is-touch .systems-card,
+  #app.is-touch .hud-controls {
+    display: none;
+  }
+
+  #app.is-touch .hud-top-right {
+    gap: 6px;
+  }
+
+  #app.is-touch .hud-icon-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+  }
+
+  #app.is-touch .hud-right {
+    top: calc(max(8px, env(safe-area-inset-top)) + 54px);
+    right: max(10px, env(safe-area-inset-right));
+    bottom: auto;
+    width: clamp(112px, 17vw, 156px);
+    gap: 8px;
+  }
+
+  #app.is-touch .minimap-card {
+    padding: 6px 8px 4px;
+    border-radius: 11px;
+  }
+
+  #app.is-touch .minimap-head {
+    margin-bottom: 2px;
+    font-size: 8.5px;
+  }
+
+  #app.is-touch .minimap {
+    height: clamp(60px, 17dvh, 104px);
+  }
+
+  #app.is-touch .hud-speed {
+    left: 50%;
+    right: auto;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: clamp(168px, 27vw, 264px);
+    gap: 8px;
+    padding: 7px 10px;
+    border-radius: 13px;
+    transform: translateX(-50%);
+  }
+
+  #app.is-touch .speed-main {
+    flex: 0 0 auto;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  #app.is-touch .speed-value {
+    min-width: 0;
+    font-size: clamp(30px, 8.2dvh, 48px);
+    text-align: left;
+  }
+
+  #app.is-touch .speed-unit {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+
+  #app.is-touch .gear-box {
+    min-width: 36px;
+    padding: 2px 5px;
+  }
+
+  #app.is-touch #hud-gear {
+    font-size: 27px;
+  }
+
+  #app.is-touch #hud-gearbox {
+    font-size: 7.5px;
+    letter-spacing: 0.08em;
+  }
+
+  #app.is-touch .tach {
+    gap: 4px;
+  }
+
+  #app.is-touch .shift-lights {
+    height: 6px;
+    gap: 2px;
+  }
+
+  #app.is-touch .pedal-row {
+    gap: 3px;
+    font-size: 8px;
+  }
+
+  #app.is-touch .shift-prompt {
+    display: none;
+  }
+
+  #app.is-touch .start-lights {
+    top: clamp(58px, 16dvh, 100px);
+    gap: 6px;
+    padding: 8px 12px 7px;
+    border-radius: 14px;
+  }
+
+  #app.is-touch .lights-row {
+    gap: 8px;
+    padding: 7px 9px;
+    border-radius: 9px;
+  }
+
+  #app.is-touch .lights-row i {
+    width: 20px;
+    height: 20px;
+  }
+
+  #app.is-touch .lights-caption {
+    font-size: 10px;
+    letter-spacing: 0.18em;
+  }
+
+  #app.is-touch .lights-out {
+    top: clamp(60px, 17dvh, 104px);
+    padding: 8px 20px 7px;
+  }
+
+  #app.is-touch .lights-out b {
+    font-size: 26px;
+  }
+
+  #app.is-touch .lights-out small {
+    font-size: 9px;
+  }
+
+  #app.is-touch .hud-wrongway {
+    top: clamp(120px, 34dvh, 200px);
+    padding: 6px 14px;
+  }
+
+  #app.is-touch .hud-wrongway b {
+    font-size: 20px;
+  }
+
+  #app.is-touch .toast-stack {
+    top: calc(max(8px, env(safe-area-inset-top)) + 56px);
+    width: min(70vw, 380px);
+    gap: 5px;
+  }
+
+  /* Overlays ------------------------------------------------------------- */
+
+  #app.is-touch .pause-sensor {
+    display: flex;
+    gap: 4px;
+  }
+
+  #app.is-touch .pause-sensor .mini-label {
+    margin: 0 0 2px;
+    font-size: 9px;
+  }
+
+  #app.is-touch .pause-sensor-row {
+    gap: 4px;
+  }
+
+  #app.is-touch .sensor-btn {
+    min-height: 28px;
+    padding: 0 8px;
+    border-radius: 8px;
+    font-size: 10px;
+  }
+
+  #app.is-touch .pause-sensor-note {
+    font-size: 9.5px;
+    line-height: 1.3;
+  }
+
+  #app.is-touch .pause-keys {
+    display: none;
+  }
+
+  #app.is-touch .overlay {
+    align-items: center;
+    justify-content: center;
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+
+  #app.is-touch .overlay-card {
+    width: min(100%, 900px);
+    max-height: calc(100dvh - 16px);
+    padding: 14px 16px 13px;
+    border-radius: 16px;
+  }
+
+  #app.is-touch .overlay-head {
+    gap: 12px;
+    padding-bottom: 10px;
+  }
+
+  #app.is-touch .overlay-card .eyebrow {
+    margin-bottom: 4px;
+    font-size: 10px;
+  }
+
+  #app.is-touch .overlay-card h2 {
+    margin-bottom: 5px;
+    font-size: clamp(32px, 8.5dvh, 54px);
+  }
+
+  #app.is-touch .overlay-sub {
+    font-size: 11px;
+  }
+
+  #app.is-touch .pause-position {
+    min-width: 66px;
+    padding: 6px 10px;
+    border-radius: 11px;
+  }
+
+  #app.is-touch .pause-position b {
+    font-size: 28px;
+  }
+
+  #app.is-touch .pause-body {
+    grid-template-columns: 1.1fr 1fr;
+    gap: 10px;
+    padding: 9px 0 8px;
+  }
+
+  #app.is-touch .pause-mini-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  #app.is-touch .pause-mini-stats > div {
+    gap: 1px;
+    padding: 5px 7px;
+    border-radius: 8px;
+  }
+
+  #app.is-touch .pause-mini-stats small {
+    font-size: 8px;
+    letter-spacing: 0.1em;
+  }
+
+  #app.is-touch .pause-mini-stats b {
+    font-size: 14px;
+  }
+
+  #app.is-touch .pause-side {
+    gap: 7px;
+  }
+
+  #app.is-touch .pause-graphics .mini-label {
+    margin-bottom: 3px;
+    font-size: 9px;
+  }
+
+  #app.is-touch .pause-graphics .opt-btn {
+    min-height: 32px;
+    padding: 4px;
+  }
+
+  #app.is-touch .pause-graphics .opt-btn b {
+    font-size: 13px;
+  }
+
+  #app.is-touch .pause-graphics .opt-btn small {
+    font-size: 8px;
+  }
+
+  #app.is-touch .overlay-actions {
+    gap: 5px;
+  }
+
+  #app.is-touch .btn {
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    font-size: 13px;
+  }
+
+  #app.is-touch .btn kbd,
+  #app.is-touch .btn-badge {
+    display: none;
+  }
+
+  #app.is-touch .pause-side .repo-btn-compact,
+  #app.is-touch .results-side .repo-btn-compact {
+    display: none;
+  }
+
+  #app.is-touch .overlay-results .overlay-card {
+    width: min(100%, 1080px);
+    padding: 12px 14px;
+  }
+
+  #app.is-touch .results-head {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+    padding-bottom: 9px;
+  }
+
+  #app.is-touch .results-badge {
+    flex-direction: column;
+    gap: 1px;
+    min-width: 72px;
+    padding: 5px 10px;
+    border-radius: 11px;
+  }
+
+  #app.is-touch .results-badge small {
+    font-size: 8px;
+  }
+
+  #app.is-touch .results-badge b {
+    font-size: 34px;
+  }
+
+  #app.is-touch .results-body {
+    grid-template-columns: minmax(0, 1.55fr) minmax(190px, 0.85fr);
+    align-items: start;
+    gap: 10px;
+    padding-top: 9px;
+  }
+
+  #app.is-touch .results-table-wrap,
+  #app.is-touch .results-side {
+    order: 0;
+  }
+
+  #app.is-touch .results-table-wrap {
+    max-height: calc(100dvh - 120px);
+    overflow: auto;
+  }
+
+  #app.is-touch .results-table th {
+    padding: 5px 7px;
+    font-size: 8.5px;
+  }
+
+  #app.is-touch .results-table td {
+    padding: 4px 7px;
+  }
+
+  #app.is-touch .res-pos {
+    width: 32px;
+    font-size: 14px;
+  }
+
+  #app.is-touch .res-driver {
+    min-width: 120px;
+    gap: 6px;
+  }
+
+  #app.is-touch .res-bar {
+    height: 22px;
+  }
+
+  #app.is-touch .res-driver b {
+    font-size: 13.5px;
+  }
+
+  #app.is-touch .res-driver small {
+    font-size: 8.5px;
+  }
+
+  #app.is-touch .res-best,
+  #app.is-touch .res-time {
+    font-size: 12.5px;
+  }
+
+  #app.is-touch .res-gap {
+    font-size: 12px;
+  }
+
+  #app.is-touch .results-side {
+    gap: 6px;
+  }
+
+  #app.is-touch .fastest-card {
+    gap: 8px;
+    padding: 8px 9px;
+    border-radius: 10px;
+  }
+
+  #app.is-touch .fastest-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+
+  #app.is-touch .fastest-card b {
+    font-size: 20px;
+  }
+
+  #app.is-touch .fastest-card span {
+    font-size: 9px;
+  }
+
+  #app.is-touch .results-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  #app.is-touch .results-stats > div {
+    gap: 1px;
+    padding: 4px 6px;
+    border-radius: 7px;
+  }
+
+  #app.is-touch .results-stats small {
+    font-size: 7.5px;
+    letter-spacing: 0.08em;
+  }
+
+  #app.is-touch .results-stats b {
+    font-size: 13px;
+  }
+
+  #app.is-touch .telemetry-overlay {
+    padding: 8px;
+  }
+
+  #app.is-touch .telemetry-card {
+    max-height: calc(100dvh - 16px);
+    padding: 12px 14px;
+    border-radius: 16px;
+  }
+
+  #app.is-touch .telemetry-head {
+    flex-direction: row;
+    align-items: flex-start;
+    gap: 10px;
+    padding-bottom: 8px;
+  }
+
+  #app.is-touch .telemetry-head .eyebrow {
+    margin-bottom: 4px;
+  }
+
+  #app.is-touch .telemetry-head h2 {
+    margin-bottom: 4px;
+    font-size: clamp(30px, 8dvh, 46px);
+  }
+
+  #app.is-touch .telemetry-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  #app.is-touch .telemetry-toolbar {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  #app.is-touch .telemetry-field input,
+  #app.is-touch .telemetry-field select {
+    height: 40px;
+    font-size: 13px;
+  }
+
+  #app.is-touch .telemetry-scope-btn {
+    height: 40px;
+  }
+
+  #app.is-touch .telemetry-metric-row {
+    margin-top: 8px;
+  }
+
+  #app.is-touch .telemetry-kpi {
+    gap: 7px;
+    margin-top: 8px;
+    padding: 9px 10px;
+  }
+
+  #app.is-touch .telemetry-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  #app.is-touch .telemetry-charts {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  #app.is-touch .telemetry-bars {
+    max-height: 240px;
+  }
+
+  #app.is-touch .telemetry-line {
+    min-height: 160px;
+  }
+
+  #app.is-touch .telemetry-table-wrap {
+    max-height: 240px;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  #app.is-touch .topbar {
+    height: 48px;
+  }
+
+  #app.is-touch .menu {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 52px);
+  }
+
+  #app.is-touch .hero-copy {
+    display: none;
+  }
+
+  #app.is-touch .hero-touch-hint {
+    font-size: 9px;
+  }
+
+  #app.is-touch .overlay-card {
+    padding: 10px 12px;
+  }
+
+  #app.is-touch .overlay-head {
+    padding-bottom: 7px;
+  }
+
+  #app.is-touch .overlay-card h2 {
+    font-size: clamp(28px, 8dvh, 38px);
+  }
+
+  #app.is-touch .pause-body {
+    gap: 8px;
+    padding: 7px 0 6px;
+  }
+
+  #app.is-touch .pause-mini-stats > div {
+    padding: 3px 5px;
+  }
+
+  #app.is-touch .pause-mini-stats b {
+    font-size: 12.5px;
+  }
+
+  #app.is-touch .btn {
+    min-height: 30px;
+    font-size: 12px;
+  }
+
+  #app.is-touch .results-head {
+    padding-bottom: 6px;
+  }
+
+  #app.is-touch .results-body {
+    padding-top: 6px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

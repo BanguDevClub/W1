@@ -10,6 +10,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - Community feedback and balance tuning.
 
+## [2.1.0] - 2026-12-30
+
+### Added
+
+- Mobile landscape layout for smartphones and tablets: a compact two-column setup menu, touch-friendly HUD, pause and results overlays, telemetry dashboard, safe-area insets and a portrait rotate prompt.
+- On-screen touch driving controls with multi-touch hold steering, throttle, brake and handbrake, plus tap controls for camera, recovery and manual gearbox shifts.
+- Device motion sensor detection for tilt steering: supported devices probe `DeviceOrientationEvent` (requesting permission on Start where required) and map left/right tilt to seven granular steering levels (three each side plus centre) with deadzone and hysteresis. Falls back to touch buttons when no sensor is available, with recenter and invert controls in the pause overlay.
+- Tilt steering enabled/invert preferences persisted alongside setup, graphics and mute state.
+
 ## [2.0.1] - 2026-12-29
 
 ### Added

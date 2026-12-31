@@ -65,6 +65,10 @@ export function buildShellHtml(): string {
             <span><kbd>A</kbd><kbd>D</kbd> STEER</span>
             <span><kbd>SPACE</kbd> HANDBRAKE</span>
           </div>
+          <div class="hero-touch-hint">
+            <span><b>TOUCH</b> On-screen steering &amp; pedals</span>
+            <span><b>TILT</b> Sensors drive 7 steering levels</span>
+          </div>
         </div>
       </section>
 
@@ -145,6 +149,7 @@ export function buildShellHtml(): string {
           </button>
           <div class="setup-footnote">
             <span id="setup-summary">Interlagos · Pro · Sunny · Auto · 3 laps</span>
+            <span class="setup-input-mode" id="setup-input-mode">TOUCH STEERING</span>
             <span class="enter-hint"><kbd>ENTER</kbd></span>
           </div>
         </div>
@@ -152,6 +157,7 @@ export function buildShellHtml(): string {
     </main>
 
     <section id="hud" class="hud is-hidden" aria-hidden="true"></section>
+    <div id="touch-controls" class="touch-controls" role="group" aria-label="Touch driving controls"></div>
 
     <div id="pause" class="overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
       <div class="overlay-backdrop"></div>
@@ -173,6 +179,15 @@ export function buildShellHtml(): string {
             <div class="pause-graphics">
               <div class="mini-label">GRAPHICS QUALITY</div>
               <div class="seg-grid cols-4" id="pause-graphics-options" role="group" aria-label="Graphics quality"></div>
+            </div>
+            <div class="pause-sensor" id="pause-sensor">
+              <div class="mini-label">SENSOR STEERING</div>
+              <div class="pause-sensor-row">
+                <button class="sensor-btn" id="pause-tilt-toggle" type="button" aria-pressed="false">Tilt steering · ON</button>
+                <button class="sensor-btn" id="pause-tilt-recenter" type="button">Recenter tilt</button>
+                <button class="sensor-btn" id="pause-tilt-invert" type="button" aria-pressed="false">Invert tilt · OFF</button>
+              </div>
+              <p class="pause-sensor-note" id="pause-sensor-note"></p>
             </div>
             <div class="overlay-actions">
               <button class="btn btn-primary" id="resume-btn" type="button">
@@ -251,6 +266,19 @@ export function buildShellHtml(): string {
     </div>
 
     <div id="telemetry" class="overlay telemetry-overlay is-hidden" role="dialog" aria-modal="true" aria-labelledby="telemetry-title" aria-hidden="true"></div>
+
+    <div id="rotate-hint" class="rotate-hint" role="status">
+      <div class="rotate-glyph" aria-hidden="true">
+        <svg viewBox="0 0 64 64" width="54" height="54">
+          <rect x="21" y="7" width="22" height="50" rx="5" fill="none" stroke="currentColor" stroke-width="2.4"/>
+          <path d="M9 31a23 23 0 0 1 6.5-16M55 31a23 23 0 0 1-6.5 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M5 27l4 4 4-4M59 35l-4-4-4 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <p class="eyebrow">LANDSCAPE REQUIRED</p>
+      <b>ROTATE YOUR DEVICE</b>
+      <small>W1's touch layout and driving controls are built for landscape screens.</small>
+    </div>
 
     <div id="toast-stack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
     <div id="fatal" class="fatal is-hidden" role="alert"></div>

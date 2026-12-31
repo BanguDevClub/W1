@@ -5,10 +5,17 @@ const STORAGE_KEY = 'w1.preferences.v1';
 export interface Preferences {
   config: RaceConfig;
   muted: boolean;
+  tiltSteering: boolean;
+  tiltInvert: boolean;
 }
 
 export function loadPreferences(): Preferences {
-  const fallback: Preferences = { config: { ...DEFAULT_CONFIG }, muted: false };
+  const fallback: Preferences = {
+    config: { ...DEFAULT_CONFIG },
+    muted: false,
+    tiltSteering: true,
+    tiltInvert: false,
+  };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
@@ -20,6 +27,8 @@ export function loadPreferences(): Preferences {
     return {
       config,
       muted: record.muted === true,
+      tiltSteering: record.tiltSteering !== false,
+      tiltInvert: record.tiltInvert === true,
     };
   } catch {
     return fallback;
@@ -30,7 +39,15 @@ export function savePreferences(preferences: Preferences): void {
   try {
     const config = { ...preferences.config };
     delete config.seed;
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ config, muted: preferences.muted }));
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        config,
+        muted: preferences.muted,
+        tiltSteering: preferences.tiltSteering,
+        tiltInvert: preferences.tiltInvert,
+      }),
+    );
   } catch {
     // Private browsing or blocked storage should never break the game.
   }

@@ -18,7 +18,8 @@
 - **Weather that changes the race** — dry and wet conditions, mandatory full-wet tyres in rain, reduced grip, rain streaks, spray and a dry Monaco tunnel.
 - **Procedural everything** — cars, circuits, grandstands, skylines, hills, harbour, texture maps and engine/tyre/rain audio are generated in code. No external 3D models, images or sound files.
 - **Four graphics presets** — Low, Medium, High and Ultra scale resolution, shadows, bloom, rain density, scenery detail and texture filtering, and can be switched mid-race from the pause menu.
-- **Responsive glass UI** — bundled Barlow Condensed and Inter fonts, keyboard-first controls, reduced-motion support, and layouts for desktop, tablet and phone-sized windows.
+- **Responsive glass UI** — bundled Barlow Condensed and Inter fonts, reduced-motion support, keyboard controls on desktop and a dedicated touch layout for phones and tablets in landscape.
+- **Touch and tilt driving** — on-screen steering, throttle, brake, handbrake, camera, recovery and manual shift controls with multi-touch support. On devices with motion sensors, left/right tilt drives seven granular steering levels (three each side plus centre) with a touch-button fallback.
 
 ## Screenshots
 
@@ -32,7 +33,7 @@
 
 ## Quick start
 
-**Requirements:** [Bun](https://bun.sh/) 1.3 or newer. A WebGL2-capable desktop browser is required. Keyboard input is required to drive.
+**Requirements:** [Bun](https://bun.sh/) 1.3 or newer. A WebGL2-capable browser is required. Desktop players drive with the keyboard; phones and tablets in landscape use on-screen touch controls and, when motion sensors are available, tilt steering.
 
 ```bash
 git clone https://github.com/BanguDevClub/W1.git
@@ -76,6 +77,23 @@ Production hosting works with any static host: upload the contents of `dist/` (t
 
 On the starting grid you can rev the engine with throttle. The five red lights illuminate in sequence, hold for a short random delay, then go out.
 
+### Touch and tilt controls (landscape)
+
+On touch devices, rotate to landscape. The setup menu, HUD, pause/results overlays and telemetry dashboard adapt to phone and tablet landscape screens, and a rotate prompt appears in portrait.
+
+| Action                    | Touch control                                                 |
+| ------------------------- | ------------------------------------------------------------- |
+| Steer left / right        | Hold the on-screen left / right buttons, or tilt left / right |
+| Throttle                  | Hold the throttle pedal                                       |
+| Brake                     | Hold the brake pedal                                          |
+| Handbrake                 | Hold `HB`                                                     |
+| Upshift / downshift       | Tap `+` / `−` (manual gearbox)                                |
+| Cycle camera              | Tap `CAM`                                                     |
+| Recover to the centreline | Tap `REC`                                                     |
+| Pause / resume            | Tap the HUD pause button, then Resume                         |
+
+At boot W1 checks the device for a motion sensor. Where permission is required (iOS), it is requested from the Start Race gesture; if granted, tilt steering is enabled automatically and the HUD replaces the steering buttons with a seven-segment level gauge. Tilt past the deadzone to select one of three levels per side (up to full lock) with hysteresis. If the sensor is unavailable, denied or stops reporting, the on-screen steering buttons remain available. Use the pause overlay's **Sensor steering** controls to switch between tilt and touch steering, recenter the neutral grip, or invert the tilt direction.
+
 ## Race setup
 
 | Option        | Values                                                       | Notes                                                                                                                                     |
@@ -89,7 +107,7 @@ On the starting grid you can rev the engine with throttle. The five red lights i
 | Tyres         | Soft, Medium, Hard, Full Wet                                 | Soft is fastest but wears quickly; Hard lasts longest; Full Wet is mandatory in rain                                                      |
 | Graphics      | Low, Medium, High, Ultra                                     | Resolution scale, shadows, bloom, rain count, scenery factor, anisotropy                                                                  |
 
-Preferences (setup, graphics and mute state) are saved in `localStorage` under `w1.preferences.v1`. Use the sound button in the top bar to toggle audio; Web Audio unlocks on the first click or key press.
+Preferences (setup, graphics, mute state and tilt steering status/invert) are saved in `localStorage` under `w1.preferences.v1`. Use the sound button in the top bar to toggle audio; Web Audio unlocks on the first click or key press.
 
 ### Circuits
 
@@ -101,7 +119,7 @@ Preferences (setup, graphics and mute state) are saved in `localStorage` under `
 
 ### Simulation notes
 
-- **Driving model:** an approachable arcade-sim, tuned for keyboard play while keeping braking points, racing lines and throttle discipline meaningful. The simulation runs at a fixed 120 Hz step with smoothed steering, grip-limited yaw, lateral tyre damping and kerb/off-track penalties.
+- **Driving model:** an approachable arcade-sim, tuned for keyboard, touch and tilt play while keeping braking points, racing lines and throttle discipline meaningful. The simulation runs at a fixed 120 Hz step with smoothed steering, grip-limited yaw, lateral tyre damping and kerb/off-track penalties. Keyboard, touch and sensor inputs merge into the same steering target; tilt steering quantizes to seven levels (`−3…+3`) with thresholds 6°, 16° and 26°, a 2.5° hysteresis band and a neutral calibration captured from the device's current grip.
 - **Fuel:** consumption scales with circuit fuel-per-lap, engine load and time. The tank is filled for the race distance plus roughly one extra lap. Running dry cuts the engine; stop for too long and the car retires.
 - **Tyres:** each compound trades dry grip against wear rate; rain uses wet grip and forces Full Wet. Tyre temperature and wear are shown live, and worn tyres warn you before grip falls away.
 - **Damage:** barrier impacts and car-to-car contact add damage, reduce power and grip, and visibly tilt the front wing. Reaching 100% retires the car.
@@ -160,9 +178,10 @@ W1/
 │   ├── main.ts             # boot, inputs, screen state machine, frame loop
 │   ├── settings.ts         # localStorage preferences
 │   ├── styles.css          # design system, HUD, overlays, responsive rules
-│   ├── ui/                 # shell markup, setup menu, HUD, inline icons
+│   ├── ui/                 # shell markup, setup menu, HUD, mobile controls, inline icons
 │   └── game/
 │       ├── config.ts       # types, drivers, tyres, difficulty, graphics presets
+│       ├── steering.ts     # pure tilt-to-steer calibration, quantization and axis mapping
 │       ├── tracks.ts       # circuit splines, themes, minimap projection, grid
 │       ├── vehicle.ts      # player physics, gearbox, fuel, tyres, damage
 │       ├── ai.ts           # speed profiles and rival driver logic
@@ -194,9 +213,10 @@ W1/
 ## Browser support
 
 - Desktop Chrome, Edge, Firefox and Safari with WebGL2 and Web Audio.
+- Mobile Chrome, Safari and Firefox on phones and tablets in landscape: touch driving controls work everywhere; tilt steering activates when `DeviceOrientationEvent` is supported and motion access is granted, otherwise touch steering is used.
 - WebGL1-only or software-blocked browsers show a friendly fatal screen with a link to the repository.
 - High-DPI displays are capped at the selected preset's pixel-ratio limit (Ultra tops out at 2×).
-- The interface adapts down to phone widths. Driving itself requires a keyboard; touch driving controls are not included.
+- Desktop layouts adapt down to narrow windows; touch devices use the dedicated landscape layout and show a rotate prompt in portrait.
 
 ## Contributing
 
